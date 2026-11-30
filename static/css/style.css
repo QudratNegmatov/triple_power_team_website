@@ -992,24 +992,50 @@ a:hover { text-decoration: underline; }
 }
 .gallery-dot.is-active { background: var(--color-primary); }
 
+.product-page { padding-top: 40px; }
+.product-back { margin-bottom: 20px; }
 .product-detail-grid {
-    display: flex;
-    gap: 48px;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 56px;
+    align-items: start;
 }
-.product-detail-media { flex: 1 1 380px; max-width: 440px; }
-.product-detail-media img {
-    width: 100%;
-    border-radius: var(--radius);
+.product-detail-media { position: sticky; top: 100px; }
+.product-gallery { aspect-ratio: 1 / 1; border-radius: var(--radius); margin-bottom: 0; }
+.product-gallery .gallery-slide img { object-fit: contain; padding: 28px; }
+.product-title { font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.15; margin: 0 0 10px; }
+.product-detail-body .price-row-lg { margin-bottom: 18px; }
+.product-detail-body .price-row-lg .price-current { font-size: 1.9rem; }
+.product-description { color: var(--color-text); line-height: 1.65; }
+.product-description p { margin: 0 0 14px; }
+.product-description .text-label { margin: 18px 0 8px; font-weight: 700; color: var(--color-text); }
+.text-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.text-list li { position: relative; padding: 5px 0 5px 22px; }
+.text-list li::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 0.95em;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-primary);
+}
+.product-request-btn { margin-top: 10px; }
+.product-request {
+    margin-top: 36px;
+    padding: 24px;
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    scroll-margin-top: 100px;
 }
-.product-detail-body { flex: 1 1 420px; }
-.product-detail-body h3 { margin-top: 28px; }
+.product-request h3 { margin: 0 0 16px; }
 
 @media (max-width: 900px) {
-    .product-detail-grid { flex-direction: column; }
-    .product-detail-media { max-width: none; width: 100%; }
-    .product-detail-body { width: 100%; }
+    .product-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .product-detail-media { position: static; }
+    .product-gallery { aspect-ratio: 4 / 3; }
 }
 
 /* "Coming soon" services */

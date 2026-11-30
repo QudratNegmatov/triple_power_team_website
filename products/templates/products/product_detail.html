@@ -12,21 +12,16 @@
 {% endblock %}
 
 {% block content %}
-<section class="section page-header">
+<section class="section product-page">
     <div class="container">
-        <p class="eyebrow"><a href="{% url 'product_list' %}">&larr; {% st "products.back" %}</a></p>
-        <h1>{% tr product "title" %}</h1>
-    </div>
-</section>
-
-<section class="section" style="padding-top: 0;">
-    <div class="container product-detail-grid">
+        <p class="eyebrow product-back"><a href="{% url 'product_list' %}">&larr; {% st "products.back" %}</a></p>
+        <div class="product-detail-grid">
         <div class="product-detail-media">
             {% if product.gallery.all %}
-                <div class="gallery-slider">
+                <div class="gallery-slider product-gallery">
                     {% for photo in product.gallery.all %}
                     <div class="gallery-slide{% if forloop.first %} is-active{% endif %}">
-                        <img loading="lazy" decoding="async" src="{{ photo.image.url }}" alt="{% tr product 'title' %}">
+                        <img src="{{ photo.image.url }}" alt="{% tr product 'title' %}"{% if not forloop.first %} loading="lazy"{% endif %}>
                     </div>
                     {% endfor %}
                     {% if product.gallery.all|length > 1 %}
@@ -38,10 +33,11 @@
                     {% endif %}
                 </div>
             {% else %}
-                <img loading="lazy" decoding="async" src="{% static 'img/placeholder.svg' %}" alt="">
+                <div class="gallery-slider product-gallery"><div class="gallery-slide is-active"><img src="{% static 'img/placeholder.svg' %}" alt=""></div></div>
             {% endif %}
         </div>
         <div class="product-detail-body">
+            <h1 class="product-title">{% tr product "title" %}</h1>
             <div class="price-row price-row-lg">
                 {% if product.has_discount %}
                     <span class="price-original">${{ product.price }}</span>
@@ -51,8 +47,11 @@
                     <span class="price-current">${{ product.price }}</span>
                 {% endif %}
             </div>
-            <p>{% tr product "description" %}</p>
+            {% tr product "description" as description %}
+            <div class="product-description">{{ description|formatted_text }}</div>
+            <a href="#product-request" class="btn btn-primary product-request-btn">{% st "products.request_heading" %} <span class="btn-arrow">&darr;</span></a>
 
+            <div class="product-request" id="product-request">
             <h3>{% st "products.request_heading" %}</h3>
             <form method="post" class="form">
                 {% csrf_token %}
@@ -71,6 +70,8 @@
                 {% endfor %}
                 <button type="submit" class="btn btn-primary">{% st "products.submit" %}</button>
             </form>
+            </div>
+        </div>
         </div>
     </div>
 </section>

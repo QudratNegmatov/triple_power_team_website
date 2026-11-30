@@ -217,7 +217,7 @@ def toggle_active(request, slug, pk):
 
 
 def _sections(resource, form):
-    return [{"title": title, "rows": rows_for(form, specs)} for title, specs in resource.sections]
+    return [{"title": title, "rows": rows_for(form, specs, resource.hints)} for title, specs in resource.sections]
 
 
 def _inline_blocks(resource, formsets):

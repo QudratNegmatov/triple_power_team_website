@@ -37,6 +37,7 @@ class Resource:
     filters: list = field(default_factory=list)  # foreign keys to filter the list by
     can_add: bool = True
     view_on_site: bool = False
+    hints: dict = field(default_factory=dict)  # per-resource hints, by base field name
 
     def form_fields(self):
         names = []
@@ -151,6 +152,11 @@ def resources():
             search=["title_en", "title_uz", "title_ru"],
             inlines=[Inline("gallery", ProductImage, "Rasmlar galereyasi", gallery, "Rasm qo'shish")],
             view_on_site=True,
+            hints={
+                "description": "Paragraflar orasida bo'sh qator qoldiring. Ikki nuqta bilan tugagan qatordan "
+                "(masalan \"Key Features:\") keyin bo'sh qator qo'yib, har bir imkoniyatni alohida qatorga "
+                "yozing — saytda nuqtali ro'yxat bo'lib chiqadi.",
+            },
         ),
         Resource(
             "news", NewsPost, "Yangiliklar", "Yangilik", "Kontent", "news",

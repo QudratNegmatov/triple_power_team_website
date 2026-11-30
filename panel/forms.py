@@ -80,7 +80,7 @@ def formset_class(resource, inline):
     )
 
 
-def rows_for(form, specs):
+def rows_for(form, specs, hints=None):
     """Turn ["title*", "order"] into rows the template draws: a translated row
     holds one bound field per language."""
     rows = []
@@ -93,10 +93,12 @@ def rows_for(form, specs):
                 {
                     "translated": True,
                     "label": label_for(base),
-                    "help": help_for(base),
+                    "help": (hints or {}).get(base, help_for(base)),
                     "fields": [(code, label, form[f"{base}_{code}"]) for code, label in LANGUAGES],
                 }
             )
         elif spec in form.fields:
+            if hints and spec in hints:
+                form.fields[spec].help_text = hints[spec]
             rows.append({"translated": False, "field": form[spec]})
     return rows

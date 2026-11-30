@@ -192,3 +192,22 @@ class PopularPlanTests(TestCase):
         page = self.client.get("/uz" + plan.service.get_absolute_url())
         self.assertContains(page, "pricing-card is-featured")
         self.assertContains(page, "Eng ko&#x27;p tanlanadi")
+
+
+class FormattedTextTests(TestCase):
+    def test_label_then_list(self):
+        from common.templatetags.i18n_extras import formatted_text
+
+        html = formatted_text("Intro line one.\r\n\r\nKey Features:\r\n\r\nWiFi.\r\nBluetooth <4.2>.\r\n\r\nOutro.")
+        self.assertEqual(
+            html,
+            '<p>Intro line one.</p><p class="text-label">Key Features:</p>'
+            '<ul class="text-list"><li>WiFi.</li><li>Bluetooth &lt;4.2&gt;.</li></ul><p>Outro.</p>',
+        )
+
+    def test_dash_bullets_and_plain(self):
+        from common.templatetags.i18n_extras import formatted_text
+
+        self.assertEqual(formatted_text("- a\n- b"), '<ul class="text-list"><li>a</li><li>b</li></ul>')
+        self.assertEqual(formatted_text("one\ntwo"), "<p>one<br>two</p>")
+        self.assertEqual(formatted_text(""), "")

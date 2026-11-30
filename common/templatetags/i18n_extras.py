@@ -67,3 +67,41 @@ def localized_path(url, lang):
                 return url
         return urlunsplit(("", "", path, parts.query, parts.fragment))
     return url
+
+
+@register.filter
+def formatted_text(value):
+    """Plain text from the admin -> paragraphs and bullet lists.
+
+    - Blank lines separate blocks.
+    - A one-line block ending with ":" ("Key Features:") becomes a label, and
+      the block after it becomes a bullet list (one item per line).
+    - Lines starting with "-", "*" or "•" are bullet items too.
+    - Any other block is a paragraph (single line breaks kept)."""
+    import re
+
+    from django.utils.html import escape
+
+    text = str(value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        return ""
+    bullet = re.compile(r"^\s*[-*•]\s+")
+    parts, after_label = [], False
+    for block in re.split(r"\n\s*\n", text):
+        lines = [line.strip() for line in block.split("\n") if line.strip()]
+        if not lines:
+            continue
+        if len(lines) == 1 and lines[0].endswith(":") and not bullet.match(lines[0]):
+            parts.append(f'<p class="text-label">{escape(lines[0])}</p>')
+            after_label = True
+            continue
+        if after_label or all(bullet.match(line) for line in lines):
+            items = "".join(f"<li>{escape(bullet.sub('', line))}</li>" for line in lines)
+            if parts and parts[-1].startswith("<ul") and not after_label:
+                parts[-1] = parts[-1][:-5] + items + "</ul>"
+            else:
+                parts.append(f'<ul class="text-list">{items}</ul>')
+        else:
+            parts.append("<p>" + "<br>".join(escape(line) for line in lines) + "</p>")
+        after_label = False
+    return mark_safe("".join(parts))
