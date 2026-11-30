@@ -22,9 +22,9 @@
             <a href="{{ product.get_absolute_url }}" class="card card-link reveal">
                 {% with cover=product.gallery.first %}
                 {% if cover %}
-                    <img loading="lazy" decoding="async" src="{{ cover.image.url }}" alt="{% tr product 'title' %}" class="card-image">
+                    <img loading="lazy" decoding="async" src="{{ cover.image.url }}" alt="{% tr product 'title' %}" class="card-image product-card-image">
                 {% else %}
-                    <img loading="lazy" decoding="async" src="{% static 'img/placeholder.svg' %}" alt="" class="card-image">
+                    <img loading="lazy" decoding="async" src="{% static 'img/placeholder.svg' %}" alt="" class="card-image product-card-image">
                 {% endif %}
                 {% endwith %}
                 <h3>{% tr product "title" %}</h3>

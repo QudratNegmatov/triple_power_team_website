@@ -1161,3 +1161,13 @@ a:hover { text-decoration: underline; }
     .pricing-card.is-featured { transform: scale(1.04); z-index: 1; }
     .pricing-card.is-featured:hover { transform: scale(1.04) translateY(-2px); }
 }
+
+/* Product cards: bigger picture, whole product visible */
+.card-image.product-card-image {
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    padding: 6px;
+    background: var(--color-surface-alt);
+}
+.card-link:hover .product-card-image { border-color: var(--color-primary); }
