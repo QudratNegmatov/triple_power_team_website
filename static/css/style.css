@@ -730,13 +730,16 @@ a:hover { text-decoration: underline; }
     .about-image { max-height: 320px; }
 }
 
-/* Founders: photo on the left, text on the right */
+/* Founders: text on the left, photo on the right (mirrors the company block above) */
 .founders-list { display: flex; flex-direction: column; gap: 56px; }
 .founder-row {
     display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
     align-items: center;
     gap: 48px;
 }
+.founder-row:not(:has(.founder-media)) { flex-direction: row; justify-content: flex-start; }
 .founder-media {
     flex: 1 1 320px;
     max-width: 360px;
@@ -753,7 +756,8 @@ a:hover { text-decoration: underline; }
 .founder-contact { color: var(--color-primary); font-weight: 600; }
 
 @media (max-width: 760px) {
-    .founder-row { flex-direction: column; align-items: stretch; }
+    .founder-row, .founder-row:not(:has(.founder-media)) { flex-direction: column-reverse; align-items: stretch; gap: 20px; }
+    .founder-media, .founder-body { flex: none; }
     .founder-media { max-width: none; width: 100%; }
     .founder-body { width: 100%; }
 }
