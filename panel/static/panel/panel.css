@@ -305,3 +305,9 @@ input[type=datetime-local] { color-scheme: dark; }
 .stats-teaser { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--text); flex-wrap: wrap; }
 .stats-teaser:hover { border-color: var(--primary); text-decoration: none; }
 .stats-teaser strong { font-size: 1.4rem; color: var(--primary); margin-right: 4px; }
+/* Statistics tiles: values stay on one line */
+.kpi-grid .stat-value { font-size: 1.55rem; white-space: nowrap; letter-spacing: -0.01em; }
+.kpi-grid .stat-value.small-value { font-size: 1.2rem; }
+.kpi-grid .stat-label { font-size: 0.8rem; line-height: 1.35; }
+.kpi-grid .stat-card { padding: 16px; }
+.kpi-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
