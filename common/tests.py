@@ -211,3 +211,32 @@ class FormattedTextTests(TestCase):
         self.assertEqual(formatted_text("- a\n- b"), '<ul class="text-list"><li>a</li><li>b</li></ul>')
         self.assertEqual(formatted_text("one\ntwo"), "<p>one<br>two</p>")
         self.assertEqual(formatted_text(""), "")
+
+
+class CanonicalHostTests(TestCase):
+    def _client_for(self, canonical):
+        from common.middleware import CanonicalHostMiddleware
+
+        with self.settings(CANONICAL_HOST=canonical):
+            return CanonicalHostMiddleware(lambda request: "passed")
+
+    def _call(self, middleware, host, path="/uz/services/?a=1"):
+        from django.test import RequestFactory
+
+        return middleware(RequestFactory().get(path, HTTP_HOST=host))
+
+    def test_render_and_www_redirect_to_domain(self):
+        mw = self._client_for("tpt-service.com")
+        for host in ("triple-power-team-website.onrender.com", "www.tpt-service.com"):
+            response = self._call(mw, host)
+            self.assertEqual(response.status_code, 301)
+            self.assertEqual(response["Location"], "https://tpt-service.com/uz/services/?a=1")
+
+    def test_main_domain_and_other_hosts_pass(self):
+        mw = self._client_for("tpt-service.com")
+        self.assertEqual(self._call(mw, "tpt-service.com"), "passed")
+        self.assertEqual(self._call(mw, "10.0.0.5:10000"), "passed")
+
+    def test_off_by_default(self):
+        mw = self._client_for("")
+        self.assertEqual(self._call(mw, "triple-power-team-website.onrender.com"), "passed")

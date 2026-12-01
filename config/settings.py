@@ -63,6 +63,21 @@ if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
     CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
 
+# The site's own domain(s). Accepted in production without extra settings.
+SITE_DOMAINS = [
+    d.strip()
+    for d in os.environ.get("SITE_DOMAINS", "tpt-service.com,www.tpt-service.com").split(",")
+    if d.strip()
+]
+if not DEBUG:
+    ALLOWED_HOSTS += [d for d in SITE_DOMAINS if d not in ALLOWED_HOSTS]
+    CSRF_TRUSTED_ORIGINS += [f"https://{d}" for d in SITE_DOMAINS]
+
+# Once the domain works, set CANONICAL_HOST=tpt-service.com on the server:
+# visits to the *.onrender.com address or www. are then sent (301) to it, so
+# search engines see one site, not two copies.
+CANONICAL_HOST = os.environ.get("CANONICAL_HOST", "").strip().lower()
+
 if DEBUG and not ALLOWED_HOSTS:
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
@@ -111,6 +126,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "common.middleware.CanonicalHostMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

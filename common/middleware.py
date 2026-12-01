@@ -83,3 +83,23 @@ class AdminLoginThrottleMiddleware:
                     content_type="text/plain",
                 )
         return self.get_response(request)
+
+
+class CanonicalHostMiddleware:
+    """With CANONICAL_HOST set (e.g. "tpt-service.com"), send visits that
+    arrive on the Render address (*.onrender.com) or on www.<domain> to the
+    main domain with a permanent redirect. Other hosts (health checks,
+    localhost) are left alone."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.canonical = getattr(settings, "CANONICAL_HOST", "")
+
+    def __call__(self, request):
+        if self.canonical:
+            host = request.META.get("HTTP_HOST", "").split(":")[0].lower()
+            if host != self.canonical and (host.endswith(".onrender.com") or host == f"www.{self.canonical}"):
+                from django.http import HttpResponsePermanentRedirect
+
+                return HttpResponsePermanentRedirect(f"https://{self.canonical}{request.get_full_path()}")
+        return self.get_response(request)
