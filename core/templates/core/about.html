@@ -16,10 +16,13 @@
 </section>
 
 <section class="section" style="padding-top: 0;">
-    <div class="container narrow">
+    <div class="container about-layout{% if about_page.image %} has-image{% endif %}">
         {% if about_page.image %}
-            <img loading="lazy" decoding="async" src="{{ about_page.image.url }}" alt="{% tr about_page 'title' %}" class="about-image">
+        <div class="about-media">
+            <img src="{{ about_page.image.url }}" alt="{% tr about_page 'title' %}" class="about-image">
+        </div>
         {% endif %}
+        <div class="about-body">
         {% tr_html about_page "full_description" %}
         {% tr about_page "contact_label" as contact_label %}
         {% if contact_label and about_page.contact_url %}
@@ -27,6 +30,7 @@
             <a href="{{ about_page.contact_url }}" class="btn btn-primary">{{ contact_label }} <span class="btn-arrow">&rarr;</span></a>
         </div>
         {% endif %}
+        </div>
     </div>
 </section>
 {% else %}
@@ -47,12 +51,12 @@
         </div>
         <div class="founders-list">
             {% for founder in founders %}
-            <div class="founder-row reveal{% if forloop.counter0|divisibleby:2 %} founder-row-reverse{% endif %}">
+            <div class="founder-row reveal">
+                {% if founder.image %}
                 <div class="founder-media">
-                    {% if founder.image %}
-                        <img loading="lazy" decoding="async" src="{{ founder.image.url }}" alt="{{ founder.name }}">
-                    {% endif %}
+                    <img loading="lazy" decoding="async" src="{{ founder.image.url }}" alt="{{ founder.name }}">
                 </div>
+                {% endif %}
                 <div class="founder-body">
                     <h3>{{ founder.name }}</h3>
                     {% tr founder "description" as founder_desc %}

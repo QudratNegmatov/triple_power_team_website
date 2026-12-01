@@ -322,11 +322,11 @@
 {% if about_page %}
 <section class="section section-alt">
     <div class="container about-preview">
+        {% if about_page.image %}
         <div class="about-preview-media reveal">
-            {% if about_page.image %}
-                <img loading="lazy" decoding="async" src="{{ about_page.image.url }}" alt="{% tr about_page 'title' %}">
-            {% endif %}
+            <img loading="lazy" decoding="async" src="{{ about_page.image.url }}" alt="{% tr about_page 'title' %}">
         </div>
+        {% endif %}
         <div class="about-preview-body reveal">
             <p class="eyebrow">{% st "about.eyebrow" %}</p>
             <h2>{% tr about_page "title" %}</h2>
