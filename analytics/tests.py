@@ -26,6 +26,7 @@ class CollectTests(TestCase):
         return self.client.post("/a/collect/", json.dumps(data), content_type="application/json",
                                 HTTP_USER_AGENT=ua, **headers)
 
+    @override_settings(CLIENT_IP_SOURCE="cloudflare")
     def test_records_view_with_source_device_country(self):
         response = self.collect(
             {"p": "/uz/services/", "r": "https://www.google.com/", "tz": "America/Chicago", "l": "uz", "s": "390x844"},

@@ -23,7 +23,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+# Off unless explicitly turned on (local development: DJANGO_DEBUG=True).
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -38,8 +39,6 @@ if not SECRET_KEY:
 # (e.g. "tpt-panel-7k2/") on the server so bots scanning for /admin/ never find
 # the login page.
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
-# Django's built-in admin, kept only as a backup for the superuser.
-DJANGO_ADMIN_URL = os.environ.get("DJANGO_BUILTIN_ADMIN_URL", "django-admin/").strip("/") + "/"
 LOGIN_URL = "panel:login"
 
 # Optional: the code from Google Search Console's "HTML tag" verification.
@@ -91,13 +90,27 @@ if not DEBUG:
     # Browsers remember to use HTTPS only. Starts at 1 year; subdomains are not
     # included so a future plain-HTTP subdomain is not locked out.
     SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_PRELOAD = False
+    # Turn on once every subdomain of the own domain is HTTPS-only.
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get("DJANGO_HSTS_SUBDOMAINS", "False") == "True"
+    SECURE_HSTS_PRELOAD = os.environ.get("DJANGO_HSTS_PRELOAD", "False") == "True"
 
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SESSION_COOKIE_HTTPONLY = True
-# Admin sessions end after 8 hours, and when the browser closes.
-SESSION_COOKIE_AGE = 60 * 60 * 8
+SESSION_COOKIE_SAMESITE = "Lax"
+# Admin sessions end after 2 hours without activity, and when the browser closes.
+SESSION_COOKIE_AGE = 60 * 60 * 2
+SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# Our pages never read the CSRF cookie from JavaScript.
+CSRF_COOKIE_HTTPONLY = True
+CSRF_FAILURE_VIEW = "common.views.csrf_failure"
+
+# Where the visitor's real IP comes from:
+#   "cloudflare" - CF-Connecting-IP (set by Cloudflare in front of Render);
+#   "x-real-ip"  - X-Real-IP set by our own nginx (see deploy/nginx-tpt.conf);
+#   "remote"     - the TCP peer address.
+# Headers a visitor could forge are never trusted otherwise.
+CLIENT_IP_SOURCE = os.environ.get("CLIENT_IP_SOURCE") or ("cloudflare" if os.environ.get("RENDER") else "x-real-ip")
 
 
 # Application definition
@@ -111,7 +124,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.sitemaps",
     "ckeditor",
-    "ckeditor_uploader",
     "storages",
     "cloudinary_storage",
     "cloudinary",
@@ -188,6 +200,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",

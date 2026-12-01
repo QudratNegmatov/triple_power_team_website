@@ -1,0 +1,29 @@
+{% extends "panel/base.html" %}
+{% block title %}Faol sessiyalar{% endblock %}
+{% block heading %}Faol sessiyalar{% endblock %}
+{% block content %}
+<div class="toolbar">
+    <span class="muted">Akkauntingiz hozir ochiq turgan qurilmalar. Sessiya 2 soat harakatsizlikdan keyin yoki brauzer yopilganda tugaydi.</span>
+    {% if rows|length > 1 %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="key" value="all">
+        <button type="submit" class="btn btn-danger-ghost">Boshqa barcha qurilmalardan chiqish</button>
+    </form>
+    {% endif %}
+</div>
+<div class="card table-card">
+    <table class="table">
+        <thead><tr><th>Qurilma</th><th>IP</th><th>Oxirgi faollik</th><th>Tugaydi</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td><strong>{{ r.label }}</strong>{% if r.current %} <span class="pill pill-on">Shu qurilma</span>{% endif %}</td>
+            <td class="mono">{{ r.ip }}</td>
+            <td>{{ r.seen|date:"d.m.Y H:i"|default:"—" }}</td>
+            <td>{{ r.expires|date:"d.m.Y H:i" }}</td>
+            <td class="row-actions">{% if not r.current %}<form method="post">{% csrf_token %}<input type="hidden" name="key" value="{{ r.key }}"><button type="submit" class="btn btn-small btn-danger-ghost">Chiqarish</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

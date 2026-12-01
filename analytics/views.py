@@ -67,13 +67,15 @@ def collect(request):
     cache.set(key, count + 1, 600)
 
     path = str(data.get("p") or "/")[:300]
-    if not path.startswith("/"):
+    if not path.startswith("/") or path.startswith("//") or "\\" in path:
         path = "/"
     visitor = _valid_id(request.COOKIES.get(VISITOR_COOKIE)) or str(uuid.uuid4())
     session = _valid_id(request.COOKIES.get(SESSION_COOKIE)) or str(uuid.uuid4())
     device, browser, os_name = parse_ua(ua)
     own_hosts = {request.get_host().split(":")[0].lower(), *[h.lower() for h in settings.ALLOWED_HOSTS]}
     referrer = str(data.get("r") or "")[:500]
+    if not referrer.lower().startswith(("http://", "https://")):
+        referrer = ""  # keep only real web addresses
     view = PageView.objects.create(
         visitor_id=visitor,
         session_id=session,

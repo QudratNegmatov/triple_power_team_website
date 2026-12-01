@@ -36,9 +36,23 @@ def staff_required(view):
     def wrapper(request, *args, **kwargs):
         if not (request.user.is_authenticated and request.user.is_active and request.user.is_staff):
             return redirect(f"{reverse('panel:login')}?next={request.get_full_path()}")
+        _remember_device(request)
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def _remember_device(request):
+    from analytics.ua import parse_ua
+    from common.forms import client_ip
+
+    device, browser, os_name = parse_ua(request.META.get("HTTP_USER_AGENT", ""))
+    request.session["panel_device"] = {
+        "ip": client_ip(request),
+        "label": f"{browser} · {os_name}",
+        "kind": device,
+        "seen": timezone.now().isoformat(),
+    }
 
 
 def superuser_required(view):
@@ -86,10 +100,127 @@ def login_view(request):
     error = ""
     if request.method == "POST":
         if form.is_valid() and form.get_user().is_staff:
-            login(request, form.get_user())
+            user = form.get_user()
+            if hasattr(user, "two_factor"):
+                # Password was right; the one-time code is still needed.
+                request.session["2fa_pending"] = {"user": user.pk, "next": next_url, "at": timezone.now().timestamp()}
+                return redirect("panel:login_2fa")
+            login(request, user)
             return redirect(next_url)
         error = "Login yoki parol noto'g'ri."
     return render(request, "panel/login.html", {"form": form, "next": next_url, "error": error})
+
+
+TWO_FACTOR_TIMEOUT = 300  # seconds to type the code after the password
+
+
+@_in_uzbek
+def login_2fa(request):
+    from django.contrib.auth.signals import user_login_failed
+
+    from .models import TwoFactor
+    from .totp import verify
+
+    pending = request.session.get("2fa_pending")
+    if not pending or timezone.now().timestamp() - pending["at"] > TWO_FACTOR_TIMEOUT:
+        request.session.pop("2fa_pending", None)
+        return redirect("panel:login")
+    two_factor = TwoFactor.objects.select_related("user").filter(user_id=pending["user"]).first()
+    if two_factor is None or not two_factor.user.is_active or not two_factor.user.is_staff:
+        request.session.pop("2fa_pending", None)
+        return redirect("panel:login")
+    error = ""
+    if request.method == "POST":
+        step = verify(two_factor.secret, request.POST.get("code"), two_factor.last_step)
+        if step is not None:
+            two_factor.last_step = step
+            two_factor.save(update_fields=["last_step"])
+            request.session.pop("2fa_pending", None)
+            login(request, two_factor.user, backend="django.contrib.auth.backends.ModelBackend")
+            return redirect(pending["next"])
+        user_login_failed.send(
+            sender=__name__, credentials={"username": two_factor.user.get_username()}, request=request
+        )
+        error = "Kod noto'g'ri yoki eskirgan. Ilovadagi yangi kodni kiriting."
+    return render(request, "panel/login_2fa.html", {"error": error})
+
+
+@staff_required
+def two_factor_setup(request):
+    from django.contrib.auth import authenticate
+    from django.utils.safestring import mark_safe
+
+    from .models import TwoFactor
+    from .totp import new_secret, provisioning_uri, qr_svg, verify
+
+    user = request.user
+    enabled = TwoFactor.objects.filter(user=user).first()
+    error = ""
+    if enabled:
+        if request.method == "POST":
+            ok_password = authenticate(request, username=user.get_username(), password=request.POST.get("password", ""))
+            if ok_password and verify(enabled.secret, request.POST.get("code"), enabled.last_step) is not None:
+                enabled.delete()
+                messages.success(request, "Ikki bosqichli kirish o'chirildi.")
+                return redirect("panel:two_factor")
+            error = "Parol yoki kod noto'g'ri."
+        return render(request, "panel/two_factor.html", _context(request, enabled=True, error=error))
+
+    secret = request.session.get("2fa_setup_secret") or new_secret()
+    request.session["2fa_setup_secret"] = secret
+    if request.method == "POST":
+        step = verify(secret, request.POST.get("code"))
+        if step is not None:
+            TwoFactor.objects.create(user=user, secret=secret, last_step=step)
+            request.session.pop("2fa_setup_secret", None)
+            messages.success(request, "Ikki bosqichli kirish yoqildi. Endi har kirishda ilovadagi kod so'raladi.")
+            return redirect("panel:dashboard")
+        error = "Kod mos kelmadi. Ilovadagi hozirgi 6 xonali kodni kiriting."
+    uri = provisioning_uri(secret, user.get_username())
+    grouped = " ".join(secret[i:i + 4] for i in range(0, len(secret), 4))
+    return render(
+        request,
+        "panel/two_factor.html",
+        _context(request, enabled=False, qr=mark_safe(qr_svg(uri)), secret=grouped, error=error),
+    )
+
+
+def _user_sessions(user):
+    from django.contrib.sessions.models import Session
+
+    found = []
+    for session in Session.objects.filter(expire_date__gt=timezone.now()):
+        data = session.get_decoded()
+        if str(data.get("_auth_user_id")) == str(user.pk):
+            found.append((session, data))
+    return found
+
+
+@staff_required
+def sessions_view(request):
+    current = request.session.session_key
+    if request.method == "POST":
+        target = request.POST.get("key", "")
+        removed = 0
+        for session, _data in _user_sessions(request.user):
+            if session.session_key != current and (target == "all" or session.session_key == target):
+                session.delete()
+                removed += 1
+        messages.success(request, f"{removed} ta boshqa qurilmadan chiqildi.")
+        return redirect("panel:sessions")
+    rows = []
+    for session, data in _user_sessions(request.user):
+        device = data.get("panel_device", {})
+        rows.append({
+            "key": session.session_key,
+            "current": session.session_key == current,
+            "ip": device.get("ip", "—"),
+            "label": device.get("label", "Noma'lum qurilma (eski sessiya)"),
+            "seen": datetime.datetime.fromisoformat(device["seen"]) if device.get("seen") else None,
+            "expires": session.expire_date,
+        })
+    rows.sort(key=lambda r: (not r["current"], -(r["seen"].timestamp() if r["seen"] else 0)))
+    return render(request, "panel/sessions.html", _context(request, rows=rows))
 
 
 @require_POST
@@ -128,6 +259,7 @@ def dashboard(request):
         _context(
             request,
             today_visitors=today_visitors,
+            needs_2fa=not hasattr(request.user, "two_factor"),
             stats=stats,
             latest_messages=ContactMessage.objects.all()[:5],
             latest_inquiries=ProductInquiry.objects.select_related("product")[:5],
@@ -346,7 +478,7 @@ class NewUserForm(UserCreationForm):
 
 @superuser_required
 def users(request):
-    people = get_user_model().objects.filter(is_staff=True).order_by("username")
+    people = get_user_model().objects.filter(is_staff=True).select_related("two_factor").order_by("username")
     return render(request, "panel/users.html", _context(request, people=people))
 
 
@@ -380,6 +512,17 @@ def user_password(request, pk):
 
 @superuser_required
 @require_POST
+def user_reset_2fa(request, pk):
+    from .models import TwoFactor
+
+    person = get_object_or_404(get_user_model(), pk=pk, is_staff=True)
+    TwoFactor.objects.filter(user=person).delete()
+    messages.success(request, f"\"{person.username}\" uchun ikki bosqichli kirish o'chirildi; u qayta yoqishi kerak.")
+    return redirect("panel:users")
+
+
+@superuser_required
+@require_POST
 def user_toggle(request, pk):
     person = get_object_or_404(get_user_model(), pk=pk, is_staff=True)
     if person == request.user:
@@ -387,6 +530,9 @@ def user_toggle(request, pk):
     else:
         person.is_active = not person.is_active
         person.save(update_fields=["is_active"])
+        if not person.is_active:
+            for session, _data in _user_sessions(person):
+                session.delete()
         messages.success(request, f"\"{person.username}\" {'faollashtirildi' if person.is_active else 'bloklandi'}.")
     return redirect("panel:users")
 

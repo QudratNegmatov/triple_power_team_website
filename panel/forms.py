@@ -30,16 +30,61 @@ class RichTextInput(forms.Textarea):
     template_name = "panel/widgets/richtext.html"
 
 
+IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"]
+VIDEO_EXTENSIONS = ["mp4", "webm", "mov"]
+MAX_IMAGE_MB = 10
+MAX_VIDEO_MB = 60
+
+
+def _check_size(upload, limit_mb):
+    from django.core.exceptions import ValidationError
+
+    if getattr(upload, "size", 0) > limit_mb * 1024 * 1024:
+        raise ValidationError(f"Fayl juda katta: ko'pi bilan {limit_mb} MB bo'lishi kerak.")
+
+
+def validate_image(upload):
+    from django.core.validators import FileExtensionValidator
+
+    if hasattr(upload, "content_type"):  # only new uploads
+        FileExtensionValidator(IMAGE_EXTENSIONS, "Faqat JPG, PNG, WEBP yoki GIF rasm yuklang.")(upload)
+        _check_size(upload, MAX_IMAGE_MB)
+
+
+def validate_video(upload):
+    from django.core.exceptions import ValidationError
+    from django.core.validators import FileExtensionValidator
+
+    if not hasattr(upload, "content_type"):
+        return
+    FileExtensionValidator(VIDEO_EXTENSIONS, "Faqat MP4, WEBM yoki MOV video yuklang.")(upload)
+    _check_size(upload, MAX_VIDEO_MB)
+    head = upload.read(16)
+    upload.seek(0)
+    # MP4/MOV carry "ftyp" at byte 4; WebM starts with the EBML magic number.
+    if b"ftyp" not in head[:12] and not head.startswith(b"\x1a\x45\xdf\xa3"):
+        raise ValidationError("Bu fayl video emas.")
+
+
+class RichTextField(forms.CharField):
+    """Rich text from the panel editor, cleaned to safe HTML before saving."""
+
+    def clean(self, value):
+        from common.sanitize import clean_html
+
+        return clean_html(super().clean(value))
+
+
 def panel_formfield(db_field, **kwargs):
     name = db_field.name
     base, _lang = base_name(name)
 
     if base in RICH_TEXT_FIELDS:
-        field = forms.CharField(required=not db_field.blank, widget=RichTextInput)
+        field = RichTextField(required=not db_field.blank, widget=RichTextInput)
     elif isinstance(db_field, models.ImageField):
-        field = db_field.formfield(widget=ImageInput, **kwargs)
+        field = db_field.formfield(widget=ImageInput, validators=[validate_image], **kwargs)
     elif isinstance(db_field, models.FileField):
-        field = db_field.formfield(widget=VideoInput, **kwargs)
+        field = db_field.formfield(widget=VideoInput, validators=[validate_video], **kwargs)
     elif isinstance(db_field, models.DateTimeField):
         field = db_field.formfield(
             widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), **kwargs

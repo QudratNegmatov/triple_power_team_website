@@ -29,37 +29,41 @@ class SecurityHeadersMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
-        # Our panel follows the policy; Django's backup admin and CKEditor use
-        # inline scripts, so they are left alone.
-        self.skip_prefixes = (f"/{settings.DJANGO_ADMIN_URL}", "/ckeditor/")
+        self.skip_prefixes = ()  # every page follows the policy
 
     def __call__(self, request):
         response = self.get_response(request)
         response.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
-        if not request.path.startswith(self.skip_prefixes):
+        if not self.skip_prefixes or not request.path.startswith(self.skip_prefixes):
             response.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        response.setdefault("Cross-Origin-Resource-Policy", "same-site")
         return response
 
 
-LOGIN_FAIL_LIMIT = 8
+LOGIN_FAIL_LIMIT = 8  # per IP
+USERNAME_FAIL_LIMIT = 20  # per login name, from any IP (slows spread-out guessing)
 LOGIN_FAIL_WINDOW = 900  # 15 minutes
 
 
-def _login_fail_key(request):
+def _ip_key(request):
     from common.forms import client_ip
 
     return f"admin-login-fail:{client_ip(request)}"
 
 
+def _user_key(username):
+    return f"admin-login-fail-user:{(username or '').strip().lower()[:150]}"
+
+
 class AdminLoginThrottleMiddleware:
-    """After 8 wrong admin passwords from one IP, refuse further login
-    attempts from it for 15 minutes (slows down password guessing)."""
+    """Too many wrong passwords from one IP (8) or for one login name (20)
+    lock further attempts for 15 minutes."""
 
     def __init__(self, get_response):
         from django.contrib.auth.signals import user_login_failed
 
         self.get_response = get_response
-        self.login_paths = {f"/{settings.ADMIN_URL}login/", f"/{settings.DJANGO_ADMIN_URL}login/"}
+        self.login_paths = {f"/{settings.ADMIN_URL}login/", f"/{settings.ADMIN_URL}login/2fa/"}
         user_login_failed.connect(self._on_failure, dispatch_uid="admin-login-throttle")
 
     @staticmethod
@@ -68,19 +72,22 @@ class AdminLoginThrottleMiddleware:
 
         if request is None:
             return
-        key = _login_fail_key(request)
-        cache.set(key, cache.get(key, 0) + 1, LOGIN_FAIL_WINDOW)
+        for key in (_ip_key(request), _user_key((credentials or {}).get("username"))):
+            cache.set(key, cache.get(key, 0) + 1, LOGIN_FAIL_WINDOW)
 
     def __call__(self, request):
         if request.method == "POST" and request.path in self.login_paths:
             from django.core.cache import cache
             from django.http import HttpResponse
 
-            if cache.get(_login_fail_key(request), 0) >= LOGIN_FAIL_LIMIT:
+            if (
+                cache.get(_ip_key(request), 0) >= LOGIN_FAIL_LIMIT
+                or cache.get(_user_key(request.POST.get("username")), 0) >= USERNAME_FAIL_LIMIT
+            ):
                 return HttpResponse(
-                    "Too many failed login attempts. Try again in 15 minutes.",
+                    "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
                     status=429,
-                    content_type="text/plain",
+                    content_type="text/plain; charset=utf-8",
                 )
         return self.get_response(request)
 

@@ -311,3 +311,12 @@ input[type=datetime-local] { color-scheme: dark; }
 .kpi-grid .stat-label { font-size: 0.8rem; line-height: 1.35; }
 .kpi-grid .stat-card { padding: 16px; }
 .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* Security pages */
+.security-nudge { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-color: rgba(250, 204, 21, 0.45); color: var(--text); background: rgba(250, 204, 21, 0.06); }
+.security-nudge:hover { text-decoration: none; border-color: #facc15; }
+.qr-box { background: #fff; border-radius: 12px; padding: 12px; width: 220px; margin: 12px 0; }
+.qr-box svg { width: 100%; height: auto; display: block; }
+.steps { padding-left: 20px; display: grid; gap: 6px; margin: 0 0 8px; }
+.code-input { font-size: 1.4rem !important; letter-spacing: 0.3em; text-align: center; font-family: ui-monospace, Menlo, monospace; }
+.center-text { text-align: center; }

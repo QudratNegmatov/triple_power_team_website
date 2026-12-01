@@ -2,6 +2,12 @@
 {% load panel_tags %}
 {% block heading %}Bosh panel{% endblock %}
 {% block content %}
+{% if needs_2fa %}
+<a href="{% url 'panel:two_factor' %}" class="card security-nudge">
+    <span>🔐 <strong>Ikki bosqichli kirish yoqilmagan.</strong> Parol o'g'irlansa ham panelga hech kim kira olmasligi uchun uni yoqing (2 daqiqa).</span>
+    <span class="btn btn-primary btn-small">Yoqish</span>
+</a>
+{% endif %}
 <a href="{% url 'panel:stats' %}" class="card stats-teaser">
     <span><strong>{{ today_visitors }}</strong> ta tashrifchi oxirgi 24 soatda</span>
     <span class="muted">Batafsil statistika →</span>

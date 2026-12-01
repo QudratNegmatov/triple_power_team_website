@@ -1,0 +1,37 @@
+{% extends "panel/base.html" %}
+{% block title %}Ikki bosqichli kirish{% endblock %}
+{% block heading %}Ikki bosqichli kirish (2FA){% endblock %}
+{% block content %}
+<section class="card form-card narrow-card">
+{% if enabled %}
+    <h2>✅ Yoqilgan</h2>
+    <p>Har kirishda parol va telefoningizdagi ilova bergan 6 xonali kod so'raladi.</p>
+    <details>
+        <summary class="muted">O'chirish</summary>
+        <form method="post" class="edit-form" novalidate>
+            {% csrf_token %}
+            {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+            <div class="field"><label for="id_password">Parol</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+            <div class="field"><label for="id_code">Ilovadagi kod</label><input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+            <button type="submit" class="btn btn-danger">Ikki bosqichli kirishni o'chirish</button>
+        </form>
+    </details>
+{% else %}
+    <h2>Yoqish — 3 qadam</h2>
+    <ol class="steps">
+        <li>Telefoningizga <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong> yoki <strong>2FAS</strong> ilovasini o'rnating.</li>
+        <li>Ilovada "+" → "QR kodni skanerlash" ni tanlab, quyidagi kodni skanerlang.</li>
+        <li>Ilova ko'rsatgan 6 xonali kodni pastga yozing.</li>
+    </ol>
+    <div class="qr-box">{{ qr }}</div>
+    <p class="muted small">Skanerlab bo'lmasa, ilovaga qo'lda kiriting: <code class="mono">{{ secret }}</code></p>
+    <form method="post" class="edit-form" novalidate>
+        {% csrf_token %}
+        {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+        <div class="field"><label for="id_code">Ilovadagi kod</label><input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required class="code-input"></div>
+        <button type="submit" class="btn btn-primary">Tasdiqlash va yoqish</button>
+    </form>
+    <p class="muted small">Telefon yo'qolsa, bosh administrator "Administratorlar" sahifasida 2FA'ni o'chirib bera oladi.</p>
+{% endif %}
+</section>
+{% endblock %}

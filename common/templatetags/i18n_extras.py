@@ -14,8 +14,10 @@ def tr(obj, field_name):
 
 @register.simple_tag
 def tr_html(obj, field_name):
-    """Same as tr, but marks the result safe for rich-text (CKEditor) fields."""
-    return mark_safe(get_translated(obj, field_name))
+    """Same as tr, for rich-text fields: the HTML is cleaned (allow-list) first."""
+    from common.sanitize import clean_html
+
+    return mark_safe(clean_html(get_translated(obj, field_name)))
 
 
 @register.simple_tag

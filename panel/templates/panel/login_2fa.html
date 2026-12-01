@@ -1,0 +1,18 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block title %}Tasdiqlash kodi{% endblock %}
+{% block layout %}
+<main class="login-wrap">
+    <form method="post" class="login-card">
+        {% csrf_token %}
+        <img src="{% static 'img/logo-mark.svg' %}" alt="" class="login-logo" width="56" height="75">
+        <h1>Tasdiqlash kodi</h1>
+        <p class="muted">Telefoningizdagi autentifikator ilovasidagi 6 xonali kodni kiriting.</p>
+        {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+        <label for="id_code">Kod</label>
+        <input type="text" name="code" id="id_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus class="code-input">
+        <button type="submit" class="btn btn-primary btn-block">Tasdiqlash</button>
+        <p class="muted small center-text"><a href="{% url 'panel:login' %}">← Qaytadan kirish</a></p>
+    </form>
+</main>
+{% endblock %}

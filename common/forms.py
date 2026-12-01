@@ -47,11 +47,24 @@ class SpamProtectedForm(forms.Form):
 
 
 def client_ip(request):
-    return (
-        request.META.get("HTTP_CF_CONNECTING_IP")
-        or request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
-        or request.META.get("REMOTE_ADDR", "")
-    )
+    """The visitor's IP, read only from the header our own proxy sets (see
+    settings.CLIENT_IP_SOURCE), so it can't be forged to dodge rate limits."""
+    import ipaddress
+
+    from django.conf import settings
+
+    source = getattr(settings, "CLIENT_IP_SOURCE", "remote")
+    header = {"cloudflare": "HTTP_CF_CONNECTING_IP", "x-real-ip": "HTTP_X_REAL_IP"}.get(source)
+    value = (request.META.get(header, "") if header else "").strip()
+    if not value and source == "cloudflare":
+        # Cloudflare always sends CF-Connecting-IP; if it is ever missing, the
+        # platform's X-Forwarded-For still beats the proxy's own address.
+        value = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+    value = value or request.META.get("REMOTE_ADDR", "")
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return ""
 
 
 def rate_limited(request, scope):
