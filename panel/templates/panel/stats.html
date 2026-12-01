@@ -1,0 +1,157 @@
+{% extends "panel/base.html" %}
+{% block title %}Statistika{% endblock %}
+{% block heading %}Tashriflar statistikasi{% endblock %}
+{% block content %}
+{% with s=data.summary c=data.chart %}
+<div class="toolbar">
+    <nav class="period-tabs" aria-label="Davr">
+        {% for value, label in periods %}
+        <a href="?days={{ value }}" class="{% if value == days %}is-active{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </nav>
+    <span class="muted small">Vaqt: Toshkent · Administratorlar tashrifi hisoblanmaydi</span>
+</div>
+
+<div class="stat-grid kpi-grid">
+    <div class="stat-card">
+        <span class="stat-value">{{ s.visitors }}</span>
+        <span class="stat-label">Tashrifchilar (noyob)</span>
+        {% if s.visitors_change is not None %}<span class="delta {% if s.visitors_change >= 0 %}up{% else %}down{% endif %}">{% if s.visitors_change >= 0 %}▲{% else %}▼{% endif %} {{ s.visitors_change|stringformat:"d"|cut:"-" }}% oldingi davrga nisbatan</span>{% endif %}
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ s.sessions }}</span>
+        <span class="stat-label">Tashriflar</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ s.views }}</span>
+        <span class="stat-label">Sahifa ko'rishlar</span>
+        {% if s.views_change is not None %}<span class="delta {% if s.views_change >= 0 %}up{% else %}down{% endif %}">{% if s.views_change >= 0 %}▲{% else %}▼{% endif %} {{ s.views_change|stringformat:"d"|cut:"-" }}%</span>{% endif %}
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ s.avg_time_label }}</span>
+        <span class="stat-label">O'rtacha vaqt (bitta tashrif)</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ s.pages_per_session|floatformat:1 }}</span>
+        <span class="stat-label">Sahifa / tashrif</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ s.bounce|floatformat:0 }}%</span>
+        <span class="stat-label">Bitta sahifada chiqib ketganlar</span>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-head"><h2>Tashrifchilar — {% if days == 1 %}soatlar bo'yicha{% else %}kunlar bo'yicha{% endif %}</h2></div>
+    <div class="chart-wrap">
+        <svg viewBox="0 0 {{ c.width }} {{ c.height }}" class="chart" role="img" aria-label="Tashrifchilar soni grafigi">
+            {% for g in c.grid %}
+            <line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}" class="chart-grid"/>
+            <text x="{{ g.label_x }}" y="{{ g.y }}" class="chart-axis" text-anchor="end" dominant-baseline="middle">{{ g.value }}</text>
+            {% endfor %}
+            {% for b in c.bars %}
+            <g class="chart-col" data-tip="{{ b.label }}: {{ b.visitors }} tashrifchi, {{ b.views }} sahifa">
+                <rect x="{{ b.hit_x }}" y="0" width="{{ b.hit_w }}" height="{{ c.base_y }}" class="chart-hit"><title>{{ b.label }}: {{ b.visitors }} tashrifchi, {{ b.views }} sahifa</title></rect>
+                {% if b.path %}<path d="{{ b.path }}" class="chart-bar"/>{% endif %}
+                {% if b.is_peak and b.visitors %}<text x="{{ b.cx }}" y="{{ b.top_y }}" class="chart-value" text-anchor="middle">{{ b.visitors }}</text>{% endif %}
+                {% if b.show_tick %}<text x="{{ b.cx }}" y="{{ c.tick_y }}" class="chart-axis" text-anchor="middle">{{ b.label }}</text>{% endif %}
+            </g>
+            {% endfor %}
+            <line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ c.base_y }}" y2="{{ c.base_y }}" class="chart-base"/>
+        </svg>
+        <div class="chart-tip" hidden></div>
+    </div>
+    <details class="table-view">
+        <summary>Jadval ko'rinishi</summary>
+        <table class="table compact"><thead><tr><th>{% if days == 1 %}Soat{% else %}Kun{% endif %}</th><th>Tashrifchilar</th><th>Sahifalar</th></tr></thead>
+        <tbody>{% for p in data.points %}<tr><td>{{ p.label }}</td><td>{{ p.visitors }}</td><td>{{ p.views }}</td></tr>{% endfor %}</tbody></table>
+    </details>
+</section>
+
+<section class="card insight-card">
+    <div class="card-head"><h2>Qisqa tahlil</h2></div>
+    <ul class="insights">{% for note in data.insights %}<li>{{ note }}</li>{% endfor %}</ul>
+</section>
+
+<div class="bars-grid">
+    {% include "panel/_bars.html" with title="Mamlakatlar" rows=data.countries unit="tashrifchilar" %}
+    {% include "panel/_bars.html" with title="Qayerdan kelishdi" rows=data.sources unit="tashriflar" %}
+    {% include "panel/_bars.html" with title="Mintaqa (vaqt zonasi)" rows=data.zones unit="tashrifchilar" %}
+    {% include "panel/_bars.html" with title="Qurilma" rows=data.devices unit="tashrifchilar" %}
+    {% include "panel/_bars.html" with title="Brauzer" rows=data.browsers unit="tashrifchilar" %}
+    {% include "panel/_bars.html" with title="Operatsion tizim" rows=data.systems unit="tashrifchilar" %}
+    {% include "panel/_bars.html" with title="Sayt tili" rows=data.languages unit="tashrifchilar" %}
+</div>
+
+<section class="card table-card">
+    <div class="card-head pad"><h2>Eng ko'p ko'rilgan sahifalar</h2></div>
+    <table class="table">
+        <thead><tr><th>Sahifa</th><th>Ko'rishlar</th><th>Tashrifchilar</th><th>O'rtacha vaqt</th></tr></thead>
+        <tbody>
+        {% for p in data.pages %}
+        <tr>
+            <td><a href="{{ p.path }}" target="_blank" rel="noopener" class="row-title">{{ p.path }}</a><div class="inline-bar"><span style="width: {{ p.width }}%"></span></div></td>
+            <td>{{ p.views }}</td><td>{{ p.visitors }}</td><td>{{ p.avg_label }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="4" class="empty">Ma'lumot yo'q.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="card table-card" id="ips">
+    <div class="card-head pad">
+        <h2>IP manzillar</h2>
+        <form method="get" class="filters">
+            <input type="hidden" name="days" value="{{ days }}">
+            <input type="search" name="q" value="{{ query }}" placeholder="IP yoki mamlakat kodi (US)…">
+            <button type="submit" class="btn btn-ghost btn-small">Qidirish</button>
+        </form>
+    </div>
+    <table class="table">
+        <thead><tr><th>IP</th><th>Mamlakat</th><th>Tashriflar</th><th>Sahifalar</th><th>Umumiy vaqt</th><th>Birinchi</th><th>Oxirgi</th></tr></thead>
+        <tbody>
+        {% for row in ip_page %}
+        <tr>
+            <td><a href="{% url 'panel:stats_ip' row.ip %}" class="row-title mono">{{ row.ip }}</a></td>
+            <td>{{ row.country_label }}</td>
+            <td>{{ row.visits }}</td>
+            <td>{{ row.views }}</td>
+            <td>{{ row.time_label }}</td>
+            <td class="small">{{ row.first|date:"d.m.Y H:i" }}</td>
+            <td class="small">{{ row.last|date:"d.m.Y H:i" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="empty">Ma'lumot yo'q.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</section>
+{% if ip_page.has_other_pages %}
+<nav class="pager">
+    {% if ip_page.has_previous %}<a href="?days={{ days }}&q={{ query|urlencode }}&page={{ ip_page.previous_page_number }}#ips" class="btn btn-ghost btn-small">← Oldingi</a>{% endif %}
+    <span class="muted">{{ ip_page.number }} / {{ ip_page.paginator.num_pages }} · jami {{ ip_page.paginator.count }} ta IP</span>
+    {% if ip_page.has_next %}<a href="?days={{ days }}&q={{ query|urlencode }}&page={{ ip_page.next_page_number }}#ips" class="btn btn-ghost btn-small">Keyingi →</a>{% endif %}
+</nav>
+{% endif %}
+
+<section class="card table-card">
+    <div class="card-head pad"><h2>So'nggi tashriflar</h2></div>
+    <table class="table">
+        <thead><tr><th>Vaqt</th><th>Sahifa</th><th>IP</th><th>Mamlakat</th><th>Manba</th><th>Qurilma</th><th>Qoldi</th></tr></thead>
+        <tbody>
+        {% for v in recent %}
+        <tr>
+            <td class="small">{{ v.started_at|date:"d.m H:i" }}</td>
+            <td>{{ v.path|truncatechars:40 }}</td>
+            <td>{% if v.ip %}<a href="{% url 'panel:stats_ip' v.ip %}" class="mono">{{ v.ip }}</a>{% else %}—{% endif %}</td>
+            <td>{{ v.country_label }}</td>
+            <td>{{ v.source|default:"sayt ichida" }}</td>
+            <td>{{ v.device }} · {{ v.browser }}</td>
+            <td>{{ v.duration_label }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="empty">Hali tashrif yo'q.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<p class="muted small footnote">Ma'lumotlar 180 kun saqlanadi. Mamlakat: Cloudflare yoki <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a> (CC BY 4.0). Mintaqa — tashrifchi qurilmasidagi vaqt zonasi.</p>
+{% endwith %}
+{% endblock %}

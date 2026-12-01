@@ -18,6 +18,7 @@
         </a>
         <nav class="side-nav">
             <a href="{% url 'panel:dashboard' %}" class="{% if not current and request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">{{ "home"|panel_icon }} Bosh panel</a>
+            <a href="{% url 'panel:stats' %}" class="{% if section == 'stats' %}is-active{% endif %}">{{ "chart"|panel_icon }} Statistika</a>
             {% for group, items in nav %}
             <p class="side-group">{{ group }}</p>
             {% for r in items %}

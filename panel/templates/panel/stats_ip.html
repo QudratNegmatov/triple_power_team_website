@@ -1,0 +1,36 @@
+{% extends "panel/base.html" %}
+{% block title %}{{ ip }}{% endblock %}
+{% block heading %}<a href="{% url 'panel:stats' %}" class="crumb">Statistika</a> / <span class="mono">{{ ip }}</span>{% endblock %}
+{% block content %}
+<div class="stat-grid kpi-grid">
+    <div class="stat-card"><span class="stat-value small-value">{{ country_label }}</span><span class="stat-label">Mamlakat</span></div>
+    <div class="stat-card"><span class="stat-value">{{ sessions }}</span><span class="stat-label">Tashriflar</span></div>
+    <div class="stat-card"><span class="stat-value">{{ views|length }}</span><span class="stat-label">Sahifa ko'rishlar</span></div>
+    <div class="stat-card"><span class="stat-value">{{ total_label }}</span><span class="stat-label">Saytda jami vaqt</span></div>
+</div>
+<section class="card">
+    <dl class="detail">
+        <dt>Birinchi tashrif</dt><dd>{{ first.started_at|date:"d.m.Y H:i" }}</dd>
+        <dt>Oxirgi tashrif</dt><dd>{{ last.started_at|date:"d.m.Y H:i" }}</dd>
+        <dt>Qurilma</dt><dd>{{ last.device }} · {{ last.os }} · {{ last.browser }} · ekran {{ last.screen|default:"—" }}</dd>
+        <dt>Mintaqa</dt><dd>{{ last.timezone|default:"—" }}</dd>
+    </dl>
+</section>
+<section class="card table-card">
+    <div class="card-head pad"><h2>Ko'rilgan sahifalar</h2></div>
+    <table class="table">
+        <thead><tr><th>Vaqt</th><th>Sahifa</th><th>Manba</th><th>Til</th><th>Qoldi</th></tr></thead>
+        <tbody>
+        {% for v in views %}
+        <tr>
+            <td class="small">{{ v.started_at|date:"d.m.Y H:i" }}</td>
+            <td><a href="{{ v.path }}" target="_blank" rel="noopener">{{ v.path|truncatechars:60 }}</a></td>
+            <td>{{ v.source|default:"sayt ichida" }}{% if v.referrer and v.source %}<div class="muted small">{{ v.referrer|truncatechars:50 }}</div>{% endif %}</td>
+            <td>{{ v.language|upper|default:"—" }}</td>
+            <td>{{ v.duration_label }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

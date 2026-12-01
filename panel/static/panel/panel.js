@@ -147,3 +147,20 @@
     bindUpload(document);
     bindEditors(document);
 })();
+
+// Chart tooltip (bars carry data-tip)
+(function () {
+    document.querySelectorAll(".chart-wrap").forEach(function (wrap) {
+        var tip = wrap.querySelector(".chart-tip");
+        wrap.querySelectorAll("[data-tip]").forEach(function (col) {
+            col.addEventListener("mousemove", function (e) {
+                var box = wrap.getBoundingClientRect();
+                tip.textContent = col.getAttribute("data-tip");
+                tip.style.left = (e.clientX - box.left) + "px";
+                tip.style.top = (e.clientY - box.top) + "px";
+                tip.hidden = false;
+            });
+            col.addEventListener("mouseleave", function () { tip.hidden = true; });
+        });
+    });
+})();

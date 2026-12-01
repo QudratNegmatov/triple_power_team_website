@@ -13,6 +13,7 @@ def robots_txt(request):
         f"Disallow: /{settings.DJANGO_ADMIN_URL}",
         "Disallow: /ckeditor/",
         "Disallow: /i18n/",
+        "Disallow: /a/",
         "",
         f"Sitemap: {request.build_absolute_uri('/sitemap.xml')}",
         "",

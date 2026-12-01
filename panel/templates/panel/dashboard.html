@@ -2,6 +2,10 @@
 {% load panel_tags %}
 {% block heading %}Bosh panel{% endblock %}
 {% block content %}
+<a href="{% url 'panel:stats' %}" class="card stats-teaser">
+    <span><strong>{{ today_visitors }}</strong> ta tashrifchi oxirgi 24 soatda</span>
+    <span class="muted">Batafsil statistika →</span>
+</a>
 <div class="stat-grid">
     {% for label, value, slug in stats %}
     <a href="{% url 'panel:list' slug %}" class="stat-card">

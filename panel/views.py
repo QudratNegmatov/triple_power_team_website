@@ -118,11 +118,16 @@ def dashboard(request):
         ("Hero slaydlar", HeroSlide.objects.filter(is_active=True).count(), "hero"),
         ("Yangiliklar", NewsPost.objects.filter(is_active=True).count(), "news"),
     ]
+    from analytics.models import PageView
+
+    day_ago = timezone.now() - datetime.timedelta(days=1)
+    today_visitors = PageView.objects.filter(started_at__gte=day_ago).values("visitor_id").distinct().count()
     return render(
         request,
         "panel/dashboard.html",
         _context(
             request,
+            today_visitors=today_visitors,
             stats=stats,
             latest_messages=ContactMessage.objects.all()[:5],
             latest_inquiries=ProductInquiry.objects.select_related("product")[:5],
@@ -384,3 +389,68 @@ def user_toggle(request, pk):
         person.save(update_fields=["is_active"])
         messages.success(request, f"\"{person.username}\" {'faollashtirildi' if person.is_active else 'bloklandi'}.")
     return redirect("panel:users")
+
+
+# --- Visit statistics --------------------------------------------------------
+
+
+def _period(request):
+    from analytics.stats import PERIODS
+
+    try:
+        days = int(request.GET.get("days", 7))
+    except ValueError:
+        days = 7
+    return days if days in dict(PERIODS) else 7
+
+
+@staff_required
+def stats(request):
+    from analytics import geo
+    from analytics.models import PageView
+    from analytics.stats import PERIODS, human_duration, ip_table, overview, purge_old
+
+    purge_old()
+    days = _period(request)
+    since = timezone.now() - datetime.timedelta(days=days)
+    geo.fill_countries(PageView.objects.filter(started_at__gte=since))
+    data = overview(days)
+    query = request.GET.get("q", "").strip()
+    page = Paginator(ip_table(days, query), 30).get_page(request.GET.get("page"))
+    for row in page:
+        row["country_label"] = geo.country_label(row["country"])
+        row["time_label"] = human_duration(row["time"])
+    recent = list(PageView.objects.all()[:15])
+    for view in recent:
+        view.country_label = geo.country_label(view.country)
+        view.duration_label = human_duration(view.duration)
+    return render(
+        request,
+        "panel/stats.html",
+        _context(request, data=data, days=days, periods=PERIODS, ip_page=page, query=query, recent=recent,
+                 section="stats"),
+    )
+
+
+@staff_required
+def stats_ip(request, ip):
+    from analytics import geo
+    from analytics.models import PageView
+    from analytics.stats import human_duration
+
+    views = list(PageView.objects.filter(ip=ip)[:300])
+    if not views:
+        raise Http404
+    for view in views:
+        view.duration_label = human_duration(view.duration)
+    sessions = len({v.session_id for v in views})
+    total = sum(v.duration for v in views)
+    return render(
+        request,
+        "panel/stats_ip.html",
+        _context(
+            request, ip=ip, views=views, sessions=sessions, total_label=human_duration(total),
+            country_label=geo.country_label(views[0].country), first=views[-1], last=views[0],
+            section="stats",
+        ),
+    )

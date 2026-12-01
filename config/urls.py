@@ -6,6 +6,7 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
 from common.sitemaps import SITEMAPS
+from analytics import views as analytics_views
 from common.views import favicon, robots_txt
 
 urlpatterns = [
@@ -14,6 +15,8 @@ urlpatterns = [
     path("ckeditor/", include("ckeditor_uploader.urls")),
     path("i18n/", include("django.conf.urls.i18n")),
     path("robots.txt", robots_txt, name="robots_txt"),
+    path("a/collect/", analytics_views.collect, name="analytics_collect"),
+    path("a/ping/", analytics_views.ping, name="analytics_ping"),
     path("favicon.ico", favicon),
     path("sitemap.xml", sitemap, {"sitemaps": SITEMAPS}, name="django.contrib.sitemaps.views.sitemap"),
 ]

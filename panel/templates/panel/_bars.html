@@ -1,0 +1,9 @@
+<section class="card bar-card">
+    <div class="card-head"><h2>{{ title }}</h2>{% if unit %}<span class="muted small">{{ unit }}</span>{% endif %}</div>
+    {% for row in rows %}
+    <div class="hbar" title="{{ row.label }}: {{ row.count }} ({{ row.share }}%)">
+        <div class="hbar-text"><span class="hbar-label">{{ row.label }}</span><span class="hbar-value">{{ row.count }} <span class="muted">· {{ row.share }}%</span></span></div>
+        <div class="hbar-track"><div class="hbar-fill" style="width: {{ row.width }}%"></div></div>
+    </div>
+    {% empty %}<p class="muted small">Ma'lumot yo'q.</p>{% endfor %}
+</section>

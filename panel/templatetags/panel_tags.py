@@ -4,6 +4,7 @@ from django.utils.safestring import mark_safe
 register = template.Library()
 
 _PATHS = {
+    "chart": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     "star": '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',

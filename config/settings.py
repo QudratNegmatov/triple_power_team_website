@@ -123,7 +123,12 @@ INSTALLED_APPS = [
     "news",
     "prices",
     "panel",
+    "analytics",
 ]
+
+# Visit statistics: kept this many days, shown in this time zone.
+ANALYTICS_RETENTION_DAYS = int(os.environ.get("ANALYTICS_RETENTION_DAYS", "180"))
+ANALYTICS_TIME_ZONE = os.environ.get("ANALYTICS_TIME_ZONE", "Asia/Tashkent")
 
 MIDDLEWARE = [
     "common.middleware.CanonicalHostMiddleware",
