@@ -96,7 +96,7 @@ def panel_formfield(db_field, **kwargs):
     elif isinstance(db_field, models.TextField) or (
         base == "value" and isinstance(db_field, models.CharField)
     ):
-        rows = 6 if base in LONG_TEXT_FIELDS else 3
+        rows = 18 if base == "body" else 6 if base in LONG_TEXT_FIELDS else 3
         field = db_field.formfield(widget=forms.Textarea(attrs={"rows": rows}), **kwargs)
     else:
         field = db_field.formfield(**kwargs)

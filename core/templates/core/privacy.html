@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+
+{% block title %}{% if policy %}{% tr policy "title" %}{% else %}{% st "footer.privacy" %}{% endif %} — Triple Power Team{% endblock %}
+{% block og_title %}{% st "footer.privacy" %} — Triple Power Team{% endblock %}
+
+{% block content %}
+<section class="section page-header">
+    <div class="container narrow">
+        <h1>{% if policy %}{% tr policy "title" %}{% else %}{% st "footer.privacy" %}{% endif %}</h1>
+    </div>
+</section>
+<section class="section" style="padding-top: 0;">
+    <div class="container narrow legal-text">
+        {% if policy %}{% tr policy "body" as body %}{{ body|formatted_text }}{% endif %}
+    </div>
+</section>
+{% endblock %}

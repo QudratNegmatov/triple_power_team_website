@@ -203,12 +203,67 @@ class ContactLocation(ContentModel):
 
 
 class ContactMessage(SubmissionModel):
+    SOURCE_CONTACT = "contact"
+    SOURCE_POPUP = "popup"
+    SOURCE_CHOICES = [(SOURCE_CONTACT, "Aloqa sahifasi"), (SOURCE_POPUP, "Reklama oynasi")]
+
     name = models.CharField(max_length=100)
-    email = models.EmailField()
-    message = models.TextField()
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    message = models.TextField(blank=True)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default=SOURCE_CONTACT)
+    page = models.CharField(max_length=300, blank=True, help_text="Page the visitor was on")
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.name} <{self.email}>"
+        return f"{self.name} <{self.email or self.phone}>"
+
+
+class ContactPopup(ContentModel):
+    """The "Get in touch" window shown to new visitors a few seconds after
+    they arrive. Only the first active one is used."""
+
+    title_en = models.CharField(max_length=80, default="Get in touch")
+    title_uz = models.CharField(max_length=80, default="Biz bilan")
+    title_ru = models.CharField(max_length=80, default="Свяжитесь")
+    highlight_en = models.CharField(max_length=80, blank=True, default="with us", help_text="Green part of the title")
+    highlight_uz = models.CharField(max_length=80, blank=True, default="bog'laning")
+    highlight_ru = models.CharField(max_length=80, blank=True, default="с нами")
+    lead_en = models.CharField(max_length=250)
+    lead_uz = models.CharField(max_length=250)
+    lead_ru = models.CharField(max_length=250)
+    button_en = models.CharField(max_length=50, default="Send message")
+    button_uz = models.CharField(max_length=50, default="Yuborish")
+    button_ru = models.CharField(max_length=50, default="Отправить")
+    success_en = models.CharField(max_length=250)
+    success_uz = models.CharField(max_length=250)
+    success_ru = models.CharField(max_length=250)
+    delay_seconds = models.PositiveIntegerField(default=6, help_text="Seconds after arriving before it opens")
+    hide_days = models.PositiveIntegerField(default=7, help_text="Not shown again for this many days after closing")
+
+    class Meta:
+        verbose_name = "Contact pop-up"
+
+    def __str__(self):
+        return f"{self.title_en} {self.highlight_en}".strip()
+
+
+class PrivacyPolicy(ContentModel):
+    """The privacy policy page (/privacy/). Plain text: blank lines split
+    paragraphs, a line ending with ":" becomes a heading for the lines below."""
+
+    title_en = models.CharField(max_length=150, default="Privacy Policy")
+    title_uz = models.CharField(max_length=150, default="Maxfiylik siyosati")
+    title_ru = models.CharField(max_length=150, default="Политика конфиденциальности")
+    body_en = models.TextField()
+    body_uz = models.TextField()
+    body_ru = models.TextField()
+
+    class Meta:
+        verbose_name = "Privacy policy"
+        verbose_name_plural = "Privacy policy"
+
+    def __str__(self):
+        return self.title_en

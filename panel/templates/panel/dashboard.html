@@ -26,7 +26,7 @@
         <div class="card-head"><h2>So'nggi aloqa xabarlari</h2><a href="{% url 'panel:list' 'messages' %}">Hammasi →</a></div>
         {% for m in latest_messages %}
         <a href="{% url 'panel:edit' 'messages' m.pk %}" class="mini-row">
-            <strong>{{ m.name }}</strong> <span class="muted">{{ m.email }}</span>
+            <strong>{{ m.name }}</strong> <span class="muted">{{ m.phone|default:m.email }}</span>{% if m.source == "popup" %} <span class="pill pill-muted">reklama oynasi</span>{% endif %}
             <span class="mini-text">{{ m.message|truncatechars:90 }}</span>
             <span class="muted small">{{ m.created_at|date:"d.m.Y H:i" }}</span>
         </a>

@@ -64,8 +64,10 @@ def resources():
         ContactInfo,
         ContactLocation,
         ContactMessage,
+        ContactPopup,
         Founder,
         HeroSlide,
+        PrivacyPolicy,
         Testimonial,
         WhyChooseUs,
         WhyChooseUsPoint,
@@ -201,9 +203,10 @@ def resources():
         # --- Murojaatlar --------------------------------------------------
         Resource(
             "messages", ContactMessage, "Aloqa xabarlari", "Xabar", "Murojaatlar", "mail",
-            columns=[("name", "Ism"), ("email|email", "Email"), ("message|trunc", "Xabar"), ("created_at|datetime", "Sana")],
-            sections=[("Xabar", ["name", "email", "message", "created_at"])],
-            search=["name", "email", "message"],
+            columns=[("name", "Ism"), ("phone", "Telefon"), ("email|email", "Email"), ("get_source_display", "Qayerdan"),
+                     ("message|trunc", "Xabar"), ("created_at|datetime", "Sana")],
+            sections=[("Xabar", ["name", "phone", "email", "message", "get_source_display", "page", "created_at"])],
+            search=["name", "email", "phone", "message"],
             readonly=True,
             can_add=False,
         ),
@@ -217,6 +220,29 @@ def resources():
             filters=["product"],
         ),
         # --- Sozlamalar ---------------------------------------------------
+        Resource(
+            "popup", ContactPopup, "Reklama oynasi", "Reklama oynasi", "Sozlamalar", "chat",
+            columns=[("title_en", "Sarlavha"), ("delay_seconds", "Necha soniyadan keyin"), ("is_active|toggle", "Yoqilgan")],
+            sections=[
+                ("Matn", ["title*", "highlight*", "lead*", "button*", "success*"]),
+                ("Qachon chiqadi", ["delay_seconds", "hide_days", "is_active"]),
+            ],
+            hints={
+                "highlight": "Sarlavhaning yashil qismi, masalan \"with us\".",
+                "lead": "Sarlavha ostidagi qisqa matn.",
+                "success": "Yuborilgandan keyin ko'rsatiladigan xabar.",
+            },
+        ),
+        Resource(
+            "privacy", PrivacyPolicy, "Maxfiylik siyosati", "Maxfiylik siyosati", "Sozlamalar", "text",
+            columns=[("title_en", "Sarlavha"), ("is_active|toggle", "Saytda")],
+            sections=[("Sahifa", ["title*", "body*"])],
+            hints={
+                "body": "Paragraflar orasida bo'sh qator qoldiring. Ikki nuqta bilan tugagan qator (masalan "
+                "\"What we collect:\") sarlavha bo'ladi, undan keyingi qatorlar ro'yxat.",
+            },
+            view_on_site=False,
+        ),
         Resource(
             "site-texts", SiteText, "Sayt matnlari", "Sayt matni", "Sozlamalar", "text",
             columns=[("key", "Kalit"), ("value_en|trunc", "Inglizcha"), ("value_uz|trunc", "O'zbekcha"), ("description|trunc", "Qayerda")],

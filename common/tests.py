@@ -211,6 +211,7 @@ class FormattedTextTests(TestCase):
         self.assertEqual(formatted_text("- a\n- b"), '<ul class="text-list"><li>a</li><li>b</li></ul>')
         self.assertEqual(formatted_text("one\ntwo"), "<p>one<br>two</p>")
         self.assertEqual(formatted_text(""), "")
+        self.assertEqual(formatted_text("Label:\n\nOne line."), '<p class="text-label">Label:</p><p>One line.</p>')
 
 
 class CanonicalHostTests(TestCase):

@@ -55,6 +55,14 @@ LABELS = {
     "product": "Mahsulot",
     "message": "Xabar",
     "created_at": "Sana",
+    "get_source_display": "Qayerdan kelgan",
+    "page": "Qaysi sahifada edi",
+    "highlight": "Sarlavhaning yashil qismi",
+    "lead": "Qisqa matn",
+    "button": "Tugma matni",
+    "success": "Muvaffaqiyat xabari",
+    "delay_seconds": "Necha soniyadan keyin ochilsin",
+    "hide_days": "Yopilgach necha kun ko'rsatilmasin",
 }
 
 HELP = {

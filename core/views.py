@@ -1,6 +1,8 @@
 from django.contrib import messages
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from portfolio.models import Project
 from prices.models import Price
@@ -8,10 +10,10 @@ from products.models import Product
 from services.models import Service, UsedSystem
 
 from common.forms import rate_limited
-from common.i18n import get_site_text
+from common.i18n import get_site_text, get_translated
 
-from .forms import ContactForm
-from .models import AboutPage, ContactMessage, Founder, HeroSlide, Testimonial, WhyChooseUs
+from .forms import ContactForm, PopupForm
+from .models import AboutPage, ContactMessage, ContactPopup, Founder, HeroSlide, PrivacyPolicy, Testimonial, WhyChooseUs
 
 
 def home(request):
@@ -75,3 +77,28 @@ def _plan_message(plan_id):
     if price.service:
         name = f"{name} — {get_translated(price.service, 'title')}"
     return f"{get_site_text('pricing.plan_interest')} {name}\n"
+
+
+@require_POST
+def contact_popup(request):
+    """The pop-up form is sent in the background; answers with JSON."""
+    popup = ContactPopup.objects.filter(is_active=True).first()
+    form = PopupForm(request.POST)
+    if not form.is_valid():
+        errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
+        return JsonResponse({"ok": False, "errors": errors, "message": get_site_text("popup.error")}, status=400)
+    success = get_translated(popup, "success") if popup else get_site_text("contact.success")
+    if form.is_spam():
+        return JsonResponse({"ok": True, "message": success})
+    if rate_limited(request, "popup"):
+        return JsonResponse({"ok": False, "errors": {}, "message": get_site_text("form.too_many")}, status=429)
+    page = str(request.POST.get("page", ""))[:300]
+    if not page.startswith("/") or page.startswith("//"):
+        page = ""
+    ContactMessage.objects.create(**form.submission_data(), source=ContactMessage.SOURCE_POPUP, page=page)
+    return JsonResponse({"ok": True, "message": success})
+
+
+def privacy(request):
+    policy = PrivacyPolicy.objects.filter(is_active=True).first()
+    return render(request, "core/privacy.html", {"policy": policy})

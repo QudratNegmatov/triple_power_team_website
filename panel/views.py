@@ -437,6 +437,8 @@ def _object_view(request, resource, pk):
     for _title, specs in resource.sections:
         for name in specs:
             value = getattr(obj, name)
+            if callable(value):
+                value = value()
             if name == "created_at":
                 value = timezone.localtime(value).strftime("%d.%m.%Y %H:%M")
             fields.append((label_for(name), value, name))

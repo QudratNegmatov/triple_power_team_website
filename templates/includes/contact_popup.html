@@ -1,0 +1,39 @@
+{% load i18n_extras %}
+<dialog class="lead-popup" id="lead-popup" data-delay="{{ contact_popup.delay_seconds }}" data-hide-days="{{ contact_popup.hide_days }}" aria-labelledby="lead-popup-title">
+    <div class="lead-card">
+        <button type="button" class="lead-close" data-popup-close aria-label="{% st 'popup.close' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <div class="lead-body">
+            <h2 id="lead-popup-title">{% tr contact_popup "title" %} <span>{% tr contact_popup "highlight" %}</span></h2>
+            <p class="lead-intro">{% tr contact_popup "lead" %}</p>
+            <form method="post" action="{% url 'contact_popup' %}" class="lead-form" novalidate data-network-error="{% st 'popup.network_error' %}">
+                {% csrf_token %}
+                <input type="hidden" name="page" value="{{ request.path }}">
+                {{ popup_form.ts }}
+                <div class="form-hp" aria-hidden="true">{{ popup_form.website }}</div>
+                <div class="lead-grid">
+                    {% for field in popup_form %}{% if field.name == "name" or field.name == "phone" or field.name == "email" %}
+                    <div class="lead-field{% if field.name == 'email' %} lead-wide{% endif %}" data-field="{{ field.name }}">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+                        {{ field }}
+                        <p class="lead-error" hidden></p>
+                    </div>
+                    {% endif %}{% endfor %}
+                </div>
+                <div class="lead-consent" data-field="consent">
+                    <label><input type="checkbox" name="consent" id="lp_consent" required> <span>{% url 'privacy' as privacy_url %}{% text_with_link "popup.consent" "popup.consent_link" privacy_url %}</span></label>
+                    <p class="lead-error" hidden></p>
+                </div>
+                <p class="lead-status" role="status" aria-live="polite"></p>
+                <div class="lead-actions">
+                    <button type="submit" class="btn btn-primary">{% tr contact_popup "button" %} <span class="btn-arrow">&rarr;</span></button>
+                </div>
+            </form>
+            <div class="lead-done" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+                <p></p>
+            </div>
+        </div>
+    </div>
+</dialog>

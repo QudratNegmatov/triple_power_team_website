@@ -114,10 +114,12 @@
                 <a href="{% url 'about' %}">{% st "nav.about" %}</a>
                 <a href="{% url 'news_list' %}">{% st "nav.news" %}</a>
                 <a href="{% url 'contact' %}">{% st "nav.contact" %}</a>
+                <a href="{% url 'privacy' %}">{% st "footer.privacy" %}</a>
             </div>
         </div>
     </footer>
 
+    {% if contact_popup %}{% include "includes/contact_popup.html" %}<script src="{% static 'js/popup.js' %}" defer></script>{% endif %}
     <script src="{% static 'js/site.js' %}"></script>
     <script src="{% static 'js/analytics.js' %}" defer></script>
 </body>

@@ -77,7 +77,8 @@ def formatted_text(value):
 
     - Blank lines separate blocks.
     - A one-line block ending with ":" ("Key Features:") becomes a label, and
-      the block after it becomes a bullet list (one item per line).
+      the block after it becomes a bullet list (one item per line) when it has
+      several lines, or a paragraph when it has one.
     - Lines starting with "-", "*" or "•" are bullet items too.
     - Any other block is a paragraph (single line breaks kept)."""
     import re
@@ -97,7 +98,7 @@ def formatted_text(value):
             parts.append(f'<p class="text-label">{escape(lines[0])}</p>')
             after_label = True
             continue
-        if after_label or all(bullet.match(line) for line in lines):
+        if (after_label and len(lines) > 1) or all(bullet.match(line) for line in lines):
             items = "".join(f"<li>{escape(bullet.sub('', line))}</li>" for line in lines)
             if parts and parts[-1].startswith("<ul") and not after_label:
                 parts[-1] = parts[-1][:-5] + items + "</ul>"
@@ -107,3 +108,16 @@ def formatted_text(value):
             parts.append("<p>" + "<br>".join(escape(line) for line in lines) + "</p>")
         after_label = False
     return mark_safe("".join(parts))
+
+
+@register.simple_tag
+def text_with_link(key, link_key, url):
+    """SiteText `key` with "{link}" replaced by a link (text from `link_key`)."""
+    from django.utils.html import escape
+
+    text = get_site_text(key)
+    link = f'<a href="{escape(url)}" target="_blank" rel="noopener">{escape(get_site_text(link_key))}</a>'
+    if "{link}" not in text:
+        return mark_safe(f"{escape(text)} {link}")
+    before, _, after = text.partition("{link}")
+    return mark_safe(f"{escape(before)}{link}{escape(after)}")
