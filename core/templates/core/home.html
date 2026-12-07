@@ -54,7 +54,7 @@
             <div class="hero-copy-slide{% if forloop.first %} is-active{% endif %}">
                 <p class="eyebrow">{% st "hero.eyebrow" %}</p>
                 {% tr slide "title" as slide_title %}
-                <h1>{{ slide_title|linebreaksbr }}</h1>
+                {% if forloop.first %}<h1 class="hero-title">{{ slide_title|linebreaksbr }}</h1>{% else %}<h2 class="hero-title">{{ slide_title|linebreaksbr }}</h2>{% endif %}
                 {% tr slide "description" as slide_description %}
                 <p class="lead">{{ slide_description }}</p>
                 <div class="cta-row">

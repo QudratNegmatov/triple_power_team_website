@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static site_icons i18n_extras seo_tags %}
 
-{% block title %}{% tr service "title" %} — Triple Power Team{% endblock %}
+{% block title %}{% tr service "title" as t %}{{ t|seo_title }} — Triple Power Team{% endblock %}
 {% block og_title %}{% tr service "title" %} — Triple Power Team{% endblock %}
 {% block meta_description %}{% tr service "short_name" as d %}{% tr service "full_info" as f %}{{ d|add:" "|add:f|meta_text }}{% endblock %}
 {% block og_description %}{% tr service "short_name" as d %}{{ d|meta_text }}{% endblock %}

@@ -18,6 +18,23 @@ def meta_text(value, length=160):
     return Truncator(text).chars(int(length))
 
 
+@register.filter
+def seo_title(value, length=48):
+    """Short page title: no trailing period, cut on a word boundary (~60 chars with the brand suffix)."""
+    text = " ".join(strip_tags(str(value or "")).split()).rstrip(" .")
+    return Truncator(text).chars(int(length))
+
+
+@register.filter
+def meta_or(value, fallback):
+    """Meta description text, or the fallback when the text is too short to be useful."""
+    text = meta_text(value)
+    if len(text) < 70 and fallback:
+        joined = f"{text.rstrip('.')}. {meta_text(fallback)}" if text else meta_text(fallback)
+        return Truncator(joined).chars(160)
+    return text
+
+
 def _json_script(data):
     # Escape "<" so text from the admin can never close the <script> tag early.
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")

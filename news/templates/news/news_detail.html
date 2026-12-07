@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n_extras seo_tags %}
 
-{% block title %}{% tr post "title" %} — Triple Power Team{% endblock %}
+{% block title %}{% tr post "title" as t %}{{ t|seo_title }} — Triple Power Team{% endblock %}
 {% block og_type %}article{% endblock %}
 {% block og_title %}{% tr post "title" %}{% endblock %}
 {% block meta_description %}{% tr post "excerpt" as d %}{{ d|meta_text }}{% endblock %}

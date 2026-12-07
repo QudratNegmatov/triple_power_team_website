@@ -123,7 +123,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.sitemaps",
-    "ckeditor",
     "storages",
     "cloudinary_storage",
     "cloudinary",
@@ -275,17 +274,40 @@ elif AWS_STORAGE_BUCKET_NAME:
     AWS_QUERYSTRING_AUTH = False
     AWS_S3_FILE_OVERWRITE = False
 
-# django-ckeditor (rich text editor for "Full Info" style fields)
-CKEDITOR_UPLOAD_PATH = "ckeditor_uploads/"
-CKEDITOR_CONFIGS = {
-    "default": {
-        "toolbar": "Full",
-        "width": "100%",
-        "height": 400,
-    },
-}
+# Rich-text fields still use django-ckeditor's RichTextField model class (it is a
+# plain TextField in the database), but the old CKEditor 4 app is not installed:
+# the panel has its own editor, so none of its files are published.
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Cache shared by every gunicorn worker (form rate limits, admin login throttle,
+# site texts). A file cache needs no extra service; DEBUG keeps the in-memory one.
+CACHE_DIR = os.environ.get("DJANGO_CACHE_DIR") or str(BASE_DIR / "var" / "cache")
+if DEBUG:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": CACHE_DIR,
+            "TIMEOUT": 3600,
+            "OPTIONS": {"MAX_ENTRIES": 5000},
+        }
+    }
+
+# Errors go to stderr: systemd's journal on our server (journalctl -u tpt), the log tab on Render.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "WARNING"), "propagate": False},
+        # Bad Host headers from bots are noise, not errors.
+        "django.security.DisallowedHost": {"handlers": [], "propagate": False},
+    },
+}

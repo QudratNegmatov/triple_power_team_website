@@ -72,6 +72,29 @@ class SeoTests(TestCase):
         )
         self.assertContains(self.client.get("/uz/"), 'href="/uz/about/" class="btn btn-ghost"')
 
+    def test_home_has_one_h1_with_many_slides(self):
+        for n in range(3):
+            HeroSlide.objects.create(
+                title_en=f"Slide {n}", title_uz=f"Slide {n}", title_ru=f"Slide {n}",
+                description_en="D", description_uz="D", description_ru="D", order=n,
+            )
+        html = self.client.get("/").content.decode()
+        self.assertEqual(html.count("<h1"), 1)
+        self.assertEqual(html.count('class="hero-title"'), 3)
+
+    def test_seo_title_and_meta_fallback(self):
+        from common.templatetags.seo_tags import meta_or, seo_title
+
+        long_title = "IOSiX ELD device with built-in GPS, Bluetooth and a cable for every truck model."
+        short = seo_title(long_title)
+        self.assertLessEqual(len(short), 48)
+        self.assertFalse(short.endswith("."))
+        self.assertEqual(seo_title("ELD device."), "ELD device")
+        fallback = "ELD service, HOS compliance and truck dispatch for US trucking companies and owner-operators."
+        self.assertEqual(meta_or("Short text.", fallback), "Short text. " + fallback)
+        long_desc = "A" * 120
+        self.assertEqual(meta_or(long_desc, fallback), long_desc)
+
     def test_security_headers(self):
         response = self.client.get("/")
         self.assertIn("default-src 'self'", response["Content-Security-Policy"])

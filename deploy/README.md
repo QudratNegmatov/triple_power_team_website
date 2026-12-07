@@ -13,23 +13,36 @@ Kerakli fayllar shu papkada:
 | `nginx-tpt.conf` | Nginx: domen, HTTPS, static va media fayllar |
 | `deploy.sh` | Yangi kodni serverga yangilash uchun bitta buyruq |
 
-Quyidagi buyruqlar `root` sifatida yoziladi. `example.com` o'rniga haqiqiy
-domenni qo'ying.
+Quyidagi buyruqlar `root` sifatida yoziladi. Domen: **tpt-service.com**.
+
+**Muhim tartib:** baza allaqachon shu serverda, shuning uchun ma'lumot ko'chirish
+kerak emas — Render ham, yangi server ham bitta bazadan o'qiydi. Avval serverni
+to'liq ishga tushiring (1–9-qadamlar), saytni `https://tpt-service.com` da
+tekshiring, keyingina Render'ni o'chiring (10-qadam).
 
 ## 0. Domen
 
-Domen provayderi panelida ikkita **A record** qo'shing:
+Domen provayderi (Cloudflare) panelida → DNS → ikkita **A record** qo'shing:
 
 | Name | Value |
 |---|---|
 | `@` | serverning IP manzili |
 | `www` | serverning IP manzili |
 
-Tekshirish (IP chiqishi kerak; ba'zan 1 soatgacha kutish kerak bo'ladi):
+Cloudflare'da **Proxy status = DNS only (kulrang bulut)** qiling. To'q sariq
+bulut (proxied) yoqilsa, sayt tashrifchilarning haqiqiy IP manzilini emas,
+Cloudflare IP'sini ko'radi va statistika/himoya noto'g'ri ishlaydi.
+
+Tekshirish (server IP'si chiqishi kerak; ba'zan 1 soatgacha kutish kerak bo'ladi):
 
 ```
-getent hosts example.com
+getent hosts tpt-service.com
+getent hosts www.tpt-service.com
 ```
+
+Email (Zoho Mail) uchun MX, SPF (TXT), DKIM (TXT) yozuvlarini Zoho qanday
+bersa, shunday qo'shing — ular saytga ta'sir qilmaydi. Ularni "DNS only"
+qoldiring.
 
 ## 1. Kerakli dasturlar
 
@@ -60,10 +73,18 @@ ga qo'ying (Allow write access — **belgilamang**). Keyin:
 sudo -u tpt git clone git@github.com:QudratNegmatov/triple_power_team_website.git /srv/tpt/app
 ```
 
-Kerakli branch'ga o'ting (masalan, `main` ga birlashtirilgan bo'lsa shart emas):
+Server `main` branch'ida ishlaydi (kerakli kod hammasi shu yerda):
 
 ```
-cd /srv/tpt/app && sudo -u tpt git checkout claude/quirky-knuth-26kbic
+cd /srv/tpt/app && sudo -u tpt git checkout main
+```
+
+Nginx (`www-data`) static fayllarni o'qiy olishi va sayt kesh/ GeoIP papkasiga
+yoza olishi uchun:
+
+```
+chmod 711 /srv/tpt
+sudo -u tpt mkdir -p /srv/tpt/app/var/cache /srv/tpt/app/var/geoip /srv/tpt/app/media
 ```
 
 ## 3. Python muhiti
@@ -85,11 +106,16 @@ To'ldiring:
 
 - `DJANGO_SECRET_KEY` — yangi kalit yarating:
   `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`
-- `DJANGO_ALLOWED_HOSTS` va `DJANGO_CSRF_TRUSTED_ORIGINS` — domeningiz.
+- `DJANGO_ALLOWED_HOSTS` va `DJANGO_CSRF_TRUSTED_ORIGINS` — bo'sh qoldiring,
+  `tpt-service.com` allaqachon `SITE_DOMAINS` orqali ruxsat etilgan.
 - `DATABASE_URL` — `PASSWORD` o'rniga `tpt_user` paroli. Baza shu serverda,
   shuning uchun `localhost` va `sslmode` kerak emas.
-- Rasmlar Cloudinary'da qolsin desangiz, `CLOUDINARY_*` qatorlarini oching va
-  Render'dagi qiymatlarni yozing. Aks holda rasmlar serverda saqlanadi.
+- `CLOUDINARY_*` — **majburiy**: hozirgi barcha rasmlar Cloudinary'da. Render →
+  Environment bo'limidagi uchta qiymatni aynan ko'chiring, aks holda saytdagi
+  rasmlar ochilmaydi.
+- `DJANGO_ADMIN_URL` — Render'dagi bilan bir xil qo'ying (yoki yangisini).
+- `CANONICAL_HOST=tpt-service.com` — `www.` va boshqa manzillar asosiy
+  domenga 301 bilan yo'naltiriladi.
 
 ## 5. Baza va static fayllar
 
@@ -116,13 +142,13 @@ systemctl enable --now tpt
 systemctl status tpt --no-pager
 ```
 
-`active (running)` ko'rinishi kerak. Xato bo'lsa: `journalctl -u tpt -n 50 --no-pager`.
+`active (running)` ko'rinishi kerak. Xato bo'lsa: `journalctl -u tpt -n 50 --no-pager`
+(sayt xatolari ham shu yerga yoziladi).
 
 ## 7. Nginx
 
 ```
 cp /srv/tpt/app/deploy/nginx-tpt.conf /etc/nginx/sites-available/tpt
-sed -i 's/example.com/SIZNING-DOMEN.uz/g' /etc/nginx/sites-available/tpt
 ln -s /etc/nginx/sites-available/tpt /etc/nginx/sites-enabled/tpt
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
@@ -134,21 +160,45 @@ nginx -t && systemctl reload nginx
 ufw allow 'Nginx Full'
 ```
 
-Render endi kerak bo'lmagani uchun bazaga tashqaridan kirishni yoping:
+Bazaga tashqaridan kirishni yopish — 10-qadamda, Render o'chirilganda.
+
+## 9. HTTPS (bepul, Let's Encrypt)
+
+```
+certbot --nginx -d tpt-service.com -d www.tpt-service.com --redirect
+```
+
+Email so'raydi va shartlarga rozilik so'raydi. Sertifikat avtomatik
+yangilanib turadi (`certbot renew --dry-run` bilan tekshirsa bo'ladi).
+Shundan keyin sayt `https://tpt-service.com` da ochiladi.
+
+Tekshirish:
+
+```
+curl -sI https://tpt-service.com | head -1          # HTTP/2 200
+curl -sI https://www.tpt-service.com | grep -i location   # -> https://tpt-service.com/
+curl -sI http://tpt-service.com | grep -i location        # -> https://...
+```
+
+Admin panelga kirib, 2FA va rasm yuklashni sinab ko'ring.
+
+## 10. Render'ni o'chirish (sayt yangi serverda ishlagandan keyin)
+
+1. Render → Environment → `CANONICAL_HOST=tpt-service.com` qo'shing. Endi
+   eski `onrender.com` manzilga kirganlar (va Google) yangi domenga 301 bilan
+   o'tadi.
+2. Google Search Console'ga `tpt-service.com` ni qo'shing va
+   `https://tpt-service.com/sitemap.xml` ni yuboring.
+3. 2–4 hafta o'tib (Google yangi domenni indekslagach) Render xizmatini
+   o'chiring va bazaga tashqaridan kirishni yoping:
 
 ```
 ufw delete allow from 74.220.48.0/24 to any port 5432 proto tcp
 ufw status
 ```
 
-## 9. HTTPS (bepul, Let's Encrypt)
-
-```
-certbot --nginx -d example.com -d www.example.com
-```
-
-Email so'raydi va shartlarga rozilik so'raydi. Sertifikat avtomatik
-yangilanib turadi. Shundan keyin sayt `https://example.com` da ochiladi.
+4. Hammasi HTTPS bo'lgach (email subdomenlari ham), `.env` ga
+   `DJANGO_HSTS_SUBDOMAINS=True` qo'shib `systemctl restart tpt` qiling.
 
 ## Keyinchalik: kodni yangilash
 
@@ -164,5 +214,6 @@ fayllarni yig'adi va saytni qayta ishga tushiradi.
 ## Backup
 
 - Baza: har kuni 03:30 da `/var/backups/tpt/` ga (allaqachon sozlangan).
-- Rasmlar serverda saqlansa, `/srv/tpt/app/media/` papkasini ham vaqti-vaqti
+- Rasmlar Cloudinary'da (ularning o'z zaxirasi bor). Agar keyin serverga
+  o'tkazilsa, `/srv/tpt/app/media/` papkasini ham vaqti-vaqti
   bilan boshqa joyga nusxalab turing.

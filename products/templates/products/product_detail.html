@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load static i18n_extras seo_tags %}
 
-{% block title %}{% tr product "title" %} — Triple Power Team{% endblock %}
+{% block title %}{% tr product "title" as t %}{{ t|seo_title }} — Triple Power Team{% endblock %}
 {% block og_type %}product{% endblock %}
-{% block og_title %}{% tr product "title" %} — Triple Power Team{% endblock %}
-{% block meta_description %}{% tr product "description" as d %}{{ d|meta_text }}{% endblock %}
-{% block og_description %}{% tr product "description" as d %}{{ d|meta_text }}{% endblock %}
+{% block og_title %}{% tr product "title" as t %}{{ t|seo_title }} — Triple Power Team{% endblock %}
+{% block meta_description %}{% tr product "description" as d %}{% st "seo.default_description" as dd %}{{ d|meta_or:dd }}{% endblock %}
+{% block og_description %}{% tr product "description" as d %}{% st "seo.default_description" as dd %}{{ d|meta_or:dd }}{% endblock %}
 {% block og_image %}{% with cover=product.gallery.all|first %}{% if cover %}{{ cover.image.url }}{% else %}{{ block.super }}{% endif %}{% endwith %}{% endblock %}
 {% block structured_data %}
 {% with cover=product.gallery.all|first %}{% if cover %}{% jsonld_product product cover.image.url %}{% else %}{% jsonld_product product %}{% endif %}{% endwith %}

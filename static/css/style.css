@@ -536,9 +536,11 @@ a:hover { text-decoration: underline; }
 }
 .hero-copy-slide.is-active { visibility: visible; opacity: 1; }
 .hero-copy-slide .cta-row { margin-top: auto; padding-top: 28px; }
-.hero-banner h1 {
+.hero-banner h1,
+.hero-banner .hero-title {
     font-size: clamp(2.1rem, 4.2vw, 3.5rem);
     line-height: 1.08;
+    letter-spacing: -0.02em;
 }
 .hero-copy-slide .lead {
     display: -webkit-box;
