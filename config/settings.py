@@ -307,6 +307,8 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "django": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "WARNING"), "propagate": False},
+        # 404s from scanners are noise; real errors (500) are still logged.
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         # Bad Host headers from bots are noise, not errors.
         "django.security.DisallowedHost": {"handlers": [], "propagate": False},
     },
