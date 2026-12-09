@@ -353,6 +353,60 @@ bash /srv/tpt/app/deploy/deploy.sh
 U kodni tortadi, paketlarni o'rnatadi, migratsiyalarni ishlatadi, static
 fayllarni yig'adi va saytni qayta ishga tushiradi.
 
+## Xabarnomalar: kimdir ma'lumot qoldirsa darrov bilish
+
+Pop-up ("Get in touch") yoki Aloqa sahifasi orqali yangi so'rov kelsa, sayt avtomatik
+xabar yuboradi. Ikkala yo'l ixtiyoriy va `.env` da sozlanadi. Sozlanmasa hech narsa
+yuborilmaydi (so'rovlar baribir bazaga va admin panelga tushadi).
+
+**Telegram (tavsiya, telefonga bir zumda keladi):**
+
+1. Telegram'da `@BotFather` ga yozing → `/newbot` → nom va `...bot` bilan tugaydigan
+   foydalanuvchi nomi bering. U **token** beradi (`123456:ABC...`). Token maxfiy:
+   uni chatga, GitHub'ga yoki skrinshotga qo'ymang.
+2. Yangi botingizni toping va unga biror xabar yozing (`/start`). Bir necha kishi
+   olishi uchun guruh yarating, botni guruhga qo'shing va guruhda xabar yozing.
+3. `chat_id` ni bilish uchun brauzerda oching (`<TOKEN>` o'rniga o'z tokeningiz):
+   `https://api.telegram.org/bot<TOKEN>/getUpdates`
+   Javobda `"chat":{"id": 123456789,...}` ni toping. Guruhniki minus bilan boshlanadi
+   (`-100...`).
+4. Serverda `/srv/tpt/.env` ga qo'shing:
+
+```
+TELEGRAM_BOT_TOKEN=123456:ABC...
+TELEGRAM_CHAT_ID=123456789
+```
+
+**Email (ixtiyoriy, Telegram bilan birga ishlaydi).** Zoho Mail misoli:
+
+```
+EMAIL_HOST=smtp.zoho.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=info@tpt-service.com
+EMAIL_HOST_PASSWORD=<Zoho "application-specific password">
+NOTIFY_EMAIL_TO=sizning@emailingiz.com,hamkor@emailingiz.com
+```
+
+Asosiy parol emas, Zoho'dagi **ilova paroli** (Security → App Passwords) ishlating.
+
+Keyin xizmatni qayta ishga tushiring va sinab ko'ring:
+
+```
+systemctl restart tpt
+cd /srv/tpt/app && sudo -u tpt bash -c 'set -a; . /srv/tpt/.env; set +a
+  /srv/tpt/venv/bin/python manage.py shell -c "from django.conf import settings; settings.NOTIFY_ASYNC = False; from core.models import ContactMessage as C; C.objects.create(name=\"Sinov\", phone=\"+998000000000\", source=\"popup\", page=\"/test\")"'
+```
+
+Telegram'ga "Yangi so'rov: Sinov" xabari kelishi kerak (buyruq xabar yuborilguncha kutadi,
+shuning uchun jarayon darrov tugab qolmaydi). Sinov yozuvini keyin admin
+paneldan o'chiring. Kelmasa: `journalctl -u tpt -n 30 --no-pager | grep -i notification`
+(token logga yozilmaydi, faqat xato turi). Server tashqariga `api.telegram.org` (443) va
+SMTP (587) portlariga chiqa olishi kerak: `ufw` da chiquvchi trafik ruxsat etilgan
+(`default allow outgoing`), qo'shimcha qoida kerak emas.
+
+Xabar yuborilishi sayt javobini kechiktirmaydi (fon oqimida), xabar yetmasa ham
+so'rov bazada saqlanadi.
+
 ## Muntazam ishlar
 
 - **Oyda bir marta**: Cloudflare IP ro'yxatini yangilang (nginx va firewall):

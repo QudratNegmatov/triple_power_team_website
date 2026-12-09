@@ -298,6 +298,19 @@ else:
         }
     }
 
+# New-lead notifications (core/notifications.py). Both channels are optional and stay
+# off until their variables are set. Secrets come from the environment, never the repo.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "") or EMAIL_HOST_USER or "webmaster@localhost"
+NOTIFY_EMAIL_TO = [e.strip() for e in os.environ.get("NOTIFY_EMAIL_TO", "").split(",") if e.strip()]
+
 # Errors go to stderr: systemd's journal on our server (journalctl -u tpt), the log tab on Render.
 LOGGING = {
     "version": 1,
