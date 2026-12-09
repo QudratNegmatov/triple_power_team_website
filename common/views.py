@@ -9,6 +9,7 @@ from django.views.decorators.http import require_GET
 def robots_txt(request):
     lines = [
         "User-agent: *",
+        # Only the login address is listed; PANEL_URL (if set) is deliberately not published.
         f"Disallow: /{settings.ADMIN_URL}",
         "Disallow: /i18n/",
         "Disallow: /a/",

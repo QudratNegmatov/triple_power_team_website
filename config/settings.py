@@ -39,6 +39,11 @@ if not SECRET_KEY:
 # (e.g. "tpt-panel-7k2/") on the server so bots scanning for /admin/ never find
 # the login page.
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
+# The panel itself (dashboard, lists, users...) can live at a different address than the
+# login pages. Set DJANGO_PANEL_URL to a random value: it is never written to robots.txt
+# or shown on the login page, so knowing the login address does not reveal it.
+# Unset: login and panel share ADMIN_URL.
+PANEL_URL = (os.environ.get("DJANGO_PANEL_URL", "").strip("/") or ADMIN_URL.strip("/")) + "/"
 LOGIN_URL = "panel:login"
 
 # Optional: the code from Google Search Console's "HTML tag" verification.
