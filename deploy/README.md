@@ -280,8 +280,12 @@ Qo'shimcha himoya (Cloudflare panelida):
   `<DJANGO_ADMIN_URL>` va `login`, harakat Block (Free planda 1 ta qoida).
   Qoidani butun admin yo'liga emas, login sahifasiga qo'ying, aks holda panel ichida
   tez ishlaganingizda o'zingiz bloklanasiz.
-- **HSTS**: sayt 1–2 kun barqaror ishlagach, SSL/TLS → Edge Certificates → HSTS: avval
-  Max Age 1 oy; Include subdomains va Preload ni hozircha yoqmang.
+- **HSTS**: Cloudflare'da **yoqmang**. Ilovaning o'zi HSTS sarlavhasini yuboradi
+  (`SECURE_HSTS_SECONDS`, standart 1 yil, subdomenlarsiz, preload'siz). Ikki manbadan
+  yuborish muddatni qisqartirib yuborishi mumkin. Tekshirish:
+  `curl -sI https://tpt-service.com | grep -i strict-transport` (`max-age=31536000`).
+  `DJANGO_HSTS_SUBDOMAINS` va `DJANGO_HSTS_PRELOAD` ni faqat hamma subdomen
+  HTTPS bo'lganda yoqing, preload'dan qaytish qiyin.
 - Admin panelni **Cloudflare Access** (Zero Trust) bilan qo'shimcha qulflash mumkin.
 - Kuchliroq variant: Authenticated Origin Pulls **Zone-level** (o'zingizning
   sertifikatingiz). "Global" sertifikat barcha Cloudflare mijozlari uchun umumiy.
