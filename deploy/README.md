@@ -10,15 +10,17 @@ Kerakli fayllar shu papkada:
 |---|---|
 | `env.example` | Sozlamalar namunasi → `/srv/tpt/.env` |
 | `tpt.service` | Saytni (gunicorn) fon xizmati sifatida ishga tushiradi |
-| `nginx-tpt.conf` | Nginx: domen, HTTPS, static va media fayllar |
+| `nginx-tpt.conf` | Nginx: Cloudflare orqali HTTPS, static va media fayllar |
+| `update-cloudflare-ips.sh` | Cloudflare IP ro'yxatini yangilaydi (nginx va firewall), oyda bir marta |
+| `sshd-hardening.conf` | SSH: faqat kalit bilan kirish, parol o'chirilgan |
 | `deploy.sh` | Yangi kodni serverga yangilash uchun bitta buyruq |
 
 Quyidagi buyruqlar `root` sifatida yoziladi. Domen: **tpt-service.com**.
 
 **Muhim tartib:** baza allaqachon shu serverda, shuning uchun ma'lumot ko'chirish
 kerak emas — Render ham, yangi server ham bitta bazadan o'qiydi. Avval serverni
-to'liq ishga tushiring (1–9-qadamlar), saytni `https://tpt-service.com` da
-tekshiring, keyingina Render'ni o'chiring (10-qadam).
+to'liq ishga tushiring (1–11-qadamlar), saytni `https://tpt-service.com` da
+tekshiring, keyingina Render'ni o'chiring (12-qadam).
 
 ## 0. Domen
 
@@ -29,9 +31,9 @@ Domen provayderi (Cloudflare) panelida → DNS → ikkita **A record** qo'shing:
 | `@` | serverning IP manzili |
 | `www` | serverning IP manzili |
 
-Cloudflare'da **Proxy status = DNS only (kulrang bulut)** qiling. To'q sariq
-bulut (proxied) yoqilsa, sayt tashrifchilarning haqiqiy IP manzilini emas,
-Cloudflare IP'sini ko'radi va statistika/himoya noto'g'ri ishlaydi.
+Dastlab **Proxy status = DNS only (kulrang bulut)** qoldiring. Server
+sozlanib, sayt ishlagandan keyin (10-qadam) to'q sariq bulutga (**Proxied**)
+o'tkazamiz. Avval o'tkazsangiz, sayt 521/525/526 xatosi beradi.
 
 Tekshirish (server IP'si chiqishi kerak; ba'zan 1 soatgacha kutish kerak bo'ladi):
 
@@ -41,15 +43,35 @@ getent hosts www.tpt-service.com
 ```
 
 Email (Zoho Mail) uchun MX, SPF (TXT), DKIM (TXT) yozuvlarini Zoho qanday
-bersa, shunday qo'shing — ular saytga ta'sir qilmaydi. Ularni "DNS only"
+bersa, shunday qo'shing — ular saytga ta'sir qilmaydi. Ularni doim "DNS only"
 qoldiring.
+
+Cloudflare hisobi va domenni himoyalang (domen egaligi shu hisobda):
+
+- Hisobga **2FA** (authenticator yoki hardware kalit) yoqing, zaxira kodlarni
+  xavfsiz joyda saqlang.
+- Domain Registration → Manage Domains → domen → **Domain Locking** yoqilgan,
+  **Auto renew** yoqilgan bo'lsin.
+- Registrar sahifasida **Enable DNSSEC** ni bosing (24 soatgacha faollashadi).
+- Email yubormaydigan bo'lsangiz: TXT `@` = `v=spf1 -all`, TXT `_dmarc` =
+  `v=DMARC1; p=reject;`. Zoho ishlatilsa, Zoho bergan SPF/DKIM qiymatlarini
+  qo'ying va `_dmarc` ga `v=DMARC1; p=quarantine; rua=mailto:<email>`.
+
+Cloudflare'da **SSL/TLS → Overview → Configure → Custom SSL/TLS → Full**
+(10-qadamda Full (strict) ga o'tkaziladi). "Automatic SSL/TLS" ni ishlatmang:
+u rejimni o'zi tanlaydi va zaifroq variantni qo'yishi mumkin.
+**SSL/TLS → Edge Certificates**: Always Use HTTPS, TLS 1.3 va Automatic HTTPS
+Rewrites yoqilgan, Minimum TLS Version 1.2.
 
 ## 1. Kerakli dasturlar
 
 ```
 apt update
-apt install -y git nginx python3-venv python3-dev certbot python3-certbot-nginx
+apt install -y git nginx python3-venv python3-dev fail2ban
+systemctl enable --now fail2ban
 ```
+
+(`certbot` kerak emas: HTTPS sertifikati Cloudflare Origin CA'dan olinadi, 7-qadam.)
 
 ## 2. Sayt uchun alohida foydalanuvchi va kod
 
@@ -113,7 +135,14 @@ To'ldiring:
 - `CLOUDINARY_*` — **majburiy**: hozirgi barcha rasmlar Cloudinary'da. Render →
   Environment bo'limidagi uchta qiymatni aynan ko'chiring, aks holda saytdagi
   rasmlar ochilmaydi.
-- `DJANGO_ADMIN_URL` — Render'dagi bilan bir xil qo'ying (yoki yangisini).
+- `DJANGO_ADMIN_URL` — tasodifiy nom qo'ying (oson topiladigan so'z emas):
+  `python3 -c "import secrets; print('tpt-' + secrets.token_hex(6))"`.
+  Bo'sh qoldirilsa panel `/admin/` da bo'ladi, botlar uni doim sinab ko'radi.
+  Manzilni parol menejerda saqlang. Cloudflare rate-limit qoidasi ham shu yo'lga
+  yozilgan bo'lishi kerak.
+- `DJANGO_SSL_REDIRECT=True` — qatorni `env.example` dan oling.
+- Qiymatlar `KEY=value` ko'rinishida bo'lsin: `=` atrofida bo'sh joy va qo'shtirnoq
+  yo'q. Aks holda Django o'qimaydi (`DJANGO_SECRET_KEY must be set`).
 - `CANONICAL_HOST=tpt-service.com` — `www.` va boshqa manzillar asosiy
   domenga 301 bilan yo'naltiriladi.
 
@@ -145,44 +174,157 @@ systemctl status tpt --no-pager
 `active (running)` ko'rinishi kerak. Xato bo'lsa: `journalctl -u tpt -n 50 --no-pager`
 (sayt xatolari ham shu yerga yoziladi).
 
-## 7. Nginx
+## 7. Origin sertifikat (Cloudflare → server)
+
+Cloudflare bilan server orasidagi aloqa ham shifrlangan bo'ladi. Let's Encrypt
+(`certbot`) kerak emas.
+
+Cloudflare → SSL/TLS → **Origin Server** → **Create Certificate**: RSA, hostnames
+`tpt-service.com` va `*.tpt-service.com`, 15 years. Chiqqan **Origin Certificate** va
+**Private Key** ni nusxalang (kalit faqat bir marta ko'rinadi, uni hech kimga
+yubormang va GitHub'ga qo'ymang). Serverda:
+
+```
+mkdir -p /etc/ssl/cloudflare
+nano /etc/ssl/cloudflare/tpt-origin.pem      # Origin Certificate
+nano /etc/ssl/cloudflare/tpt-origin.key      # Private Key
+chmod 644 /etc/ssl/cloudflare/tpt-origin.pem
+chmod 600 /etc/ssl/cloudflare/tpt-origin.key
+curl -o /etc/ssl/cloudflare/origin-pull-ca.pem https://developers.cloudflare.com/ssl/static/authenticated_origin_pull_ca.pem
+ls -l /etc/ssl/cloudflare/
+```
+
+`curl` buyrug'i **bitta qatorda** bo'lsin (URL tushib qolsa "no URL specified" xatosi chiqadi).
+`ls` uchta fayl ko'rsatishi kerak.
+
+## 8. Nginx
 
 ```
 cp /srv/tpt/app/deploy/nginx-tpt.conf /etc/nginx/sites-available/tpt
-ln -s /etc/nginx/sites-available/tpt /etc/nginx/sites-enabled/tpt
+sed -i "s/SERVER_PUBLIC_IP/$(curl -4 -s ifconfig.me)/g" /etc/nginx/sites-available/tpt
+grep -n listen /etc/nginx/sites-available/tpt     # IP:443 ko'rinishida bo'lishi kerak
+ln -sf /etc/nginx/sites-available/tpt /etc/nginx/sites-enabled/tpt
 rm -f /etc/nginx/sites-enabled/default
+bash /srv/tpt/app/deploy/update-cloudflare-ips.sh
+# Cloudflare hali ulanmaguncha tekshiruvni vaqtincha o'chiramiz (10-qadamda yoqiladi):
+sed -i 's/ssl_verify_client on;/ssl_verify_client off;/' /etc/nginx/sites-available/tpt
+nginx -t && systemctl enable --now nginx && systemctl restart nginx
+```
+
+`update-cloudflare-ips.sh` nginx uchun Cloudflare IP ro'yxatini yaratadi (haqiqiy
+tashrifchi IP'si shu orqali tiklanadi). ufw hali faol bo'lmasa, firewall qismini
+o'tkazib yuboradi, 9-qadamdan keyin yana ishga tushiring.
+
+**Nima uchun `restart`, `reload` emas, va nima uchun `IP:443`:** serverda boshqa xizmat
+(masalan Tailscale) 443-portni o'z manzilida band qilgan bo'lsa, nginx `0.0.0.0:443` da
+bog'lana olmaydi. `nginx -t` buni ko'rmaydi, `reload` esa jim muvaffaqiyatsiz bo'ladi.
+Shuning uchun konfigda ommaviy IP ko'rsatiladi.
+
+Server ichidan tekshirish (`<IP>` o'rniga server IP'si):
+
+```
+curl -skI --resolve tpt-service.com:443:<IP> https://tpt-service.com | head -3     # HTTP/2 200
+curl -skI --resolve www.tpt-service.com:443:<IP> https://www.tpt-service.com | grep -iE "^HTTP|^location"
+curl -sI --resolve tpt-service.com:80:<IP> http://tpt-service.com | grep -iE "^HTTP|^location"
+```
+
+## 9. Firewall
+
+SSH'ni **avval** ruxsat bering, aks holda serverdan chiqib qolasiz:
+
+```
+ufw allow OpenSSH
+ufw default deny incoming
+ufw default allow outgoing
+ufw enable
+bash /srv/tpt/app/deploy/update-cloudflare-ips.sh
+ufw status
+```
+
+80 va 443 faqat Cloudflare IP'lariga ochiladi (`# Cloudflare` izohli 15 ta qoida).
+Bazaga tashqaridan kirish (5432 faqat Render IP'lariga) Render o'chirilganda yopiladi
+(12-qadam). `ufw allow 'Nginx Full'` ni **ishlatmang**: u 80/443 ni hammaga ochadi.
+
+## 10. Cloudflare'ni yoqish (tartib muhim)
+
+1. SSL/TLS → Overview → **Full (strict)**.
+2. SSL/TLS → Origin Server → **Authenticated Origin Pulls → Global → ON**.
+3. DNS → `@` va `www` A yozuvlarini **Proxied** (to'q sariq bulut) qiling.
+4. Sayt brauzerda ochilishini tekshiring (1–2 daqiqa kuting).
+5. Shundan keyin nginx'da tekshiruvni yoqing:
+
+```
+sed -i 's/ssl_verify_client off;/ssl_verify_client on;/' /etc/nginx/sites-available/tpt
 nginx -t && systemctl reload nginx
 ```
 
-## 8. Firewall
+6. Tekshirish:
 
 ```
-ufw allow 'Nginx Full'
+curl -sI https://tpt-service.com | head -4        # HTTP/2 200, server: cloudflare
+curl -skI --resolve tpt-service.com:443:<IP> https://tpt-service.com | head -1   # HTTP/2 400 (to'g'ridan-to'g'ri kirish rad etiladi)
+tail -n 3 /var/log/nginx/access.log                # boshida tashrifchining haqiqiy IP'si, Cloudflare'niki emas
 ```
 
-Bazaga tashqaridan kirishni yopish — 10-qadamda, Render o'chirilganda.
+Xatolar: **521** server yoki firewall javob bermayapti (ufw 80/443 ni, nginx ishlayotganini
+tekshiring; qayta ishga tushirishdan keyin bir necha daqiqa normal); **522** Cloudflare
+serverga yeta olmayapti (odatda ufw); **525/526** sertifikat yoki rejim; **redirect loop**
+rejim Flexible'da qolgan. Nginx sabab bo'lsa, tekshiruvni vaqtincha qaytaring:
+`sed -i 's/ssl_verify_client on;/ssl_verify_client off;/' /etc/nginx/sites-available/tpt && nginx -t && systemctl reload nginx`.
 
-## 9. HTTPS (bepul, Let's Encrypt)
+Qo'shimcha himoya (Cloudflare panelida):
+
+- **Bot Fight Mode** yoqing (Security → Settings, qidiruvga `Bot` yozing). "Security
+  level" endi avtomatik, uni o'zgartirish shart emas.
+- **Rate limiting**: Security → WAF → Rate limiting rules → shart: URI Path contains
+  `<DJANGO_ADMIN_URL>` va `login`, harakat Block (Free planda 1 ta qoida).
+  Qoidani butun admin yo'liga emas, login sahifasiga qo'ying, aks holda panel ichida
+  tez ishlaganingizda o'zingiz bloklanasiz.
+- **HSTS**: sayt 1–2 kun barqaror ishlagach, SSL/TLS → Edge Certificates → HSTS: avval
+  Max Age 1 oy; Include subdomains va Preload ni hozircha yoqmang.
+- Admin panelni **Cloudflare Access** (Zero Trust) bilan qo'shimcha qulflash mumkin.
+- Kuchliroq variant: Authenticated Origin Pulls **Zone-level** (o'zingizning
+  sertifikatingiz). "Global" sertifikat barcha Cloudflare mijozlari uchun umumiy.
+
+## 11. SSH ni himoyalash
+
+Faqat kalit bilan kirish. **Avval** kalit bilan kirishni sinab ko'ring, joriy sessiyani
+yopmang.
+
+Kompyuteringizda (Windows PowerShell): kalit yarating va ochiq qismini serverga yuboring:
 
 ```
-certbot --nginx -d tpt-service.com -d www.tpt-service.com --redirect
+ssh-keygen -t ed25519
+type $env:USERPROFILE\.ssh\id_ed25519.pub
 ```
 
-Email so'raydi va shartlarga rozilik so'raydi. Sertifikat avtomatik
-yangilanib turadi (`certbot renew --dry-run` bilan tekshirsa bo'ladi).
-Shundan keyin sayt `https://tpt-service.com` da ochiladi.
-
-Tekshirish:
+Chiqqan qatorni serverda `/root/.ssh/authorized_keys` ga qo'shing:
 
 ```
-curl -sI https://tpt-service.com | head -1          # HTTP/2 200
-curl -sI https://www.tpt-service.com | grep -i location   # -> https://tpt-service.com/
-curl -sI http://tpt-service.com | grep -i location        # -> https://...
+mkdir -p /root/.ssh && chmod 700 /root/.ssh
+nano /root/.ssh/authorized_keys
+chmod 600 /root/.ssh/authorized_keys
 ```
 
-Admin panelga kirib, 2FA va rasm yuklashni sinab ko'ring.
+Yangi PowerShell oynasida `ssh root@<IP>` kalit parolini so'rab kirishi kerak.
+Tasdiq: `grep Accepted /var/log/auth.log | tail -3` da `Accepted publickey` ko'rinadi.
+Shundan keyingina:
 
-## 10. Render'ni o'chirish (sayt yangi serverda ishlagandan keyin)
+```
+cp /srv/tpt/app/deploy/sshd-hardening.conf /etc/ssh/sshd_config.d/00-hardening.conf
+sshd -t && systemctl reload ssh
+sshd -T | grep -E "^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication)"
+```
+
+Yangi oynada parol bilan kirish rad etilishi kerak:
+`ssh -o PubkeyAuthentication=no root@<IP>` → `Permission denied (publickey)`.
+
+**Maxfiy kalit** (`id_ed25519`, `.pub`siz) ni zaxiralab qo'ying va hech kimga
+yubormang. Yo'qotsangiz, serverga faqat Contabo paneldagi **VNC console** orqali
+kirasiz. Fail2ban (1-qadamda o'rnatilgan) noto'g'ri urinishlarni bloklaydi:
+`fail2ban-client status sshd`.
+
+## 12. Render'ni o'chirish (sayt yangi serverda ishlagandan keyin)
 
 1. Render → Environment → `CANONICAL_HOST=tpt-service.com` qo'shing. Endi
    eski `onrender.com` manzilga kirganlar (va Google) yangi domenga 301 bilan
@@ -210,6 +352,17 @@ bash /srv/tpt/app/deploy/deploy.sh
 
 U kodni tortadi, paketlarni o'rnatadi, migratsiyalarni ishlatadi, static
 fayllarni yig'adi va saytni qayta ishga tushiradi.
+
+## Muntazam ishlar
+
+- **Oyda bir marta**: Cloudflare IP ro'yxatini yangilang (nginx va firewall):
+  `bash /srv/tpt/app/deploy/update-cloudflare-ips.sh`
+- **Server yangilanishlari**: `apt update && apt upgrade -y`. Terminalda
+  `*** System restart required ***` chiqsa, kam tashrifchi vaqtida `reboot` qiling
+  (sayt 1–2 daqiqa uziladi), keyin
+  `systemctl is-active nginx tpt postgresql fail2ban` hammasi `active` ekanini tekshiring.
+- **Qayta ishga tushirgandan keyin** Cloudflare 521 ko'rsatsa, bir-ikki daqiqa kuting.
+- **Admin foydalanuvchilar** ro'yxati: `sudo -u postgres psql tpt_db -c "select username, is_superuser, is_active, last_login from auth_user order by id;"`
 
 ## Backup
 
