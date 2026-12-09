@@ -179,3 +179,60 @@ class PanelTests(TestCase):
     def test_csp_header_on_panel(self):
         response = self.client.get("/admin/")
         self.assertIn("script-src 'self'", response["Content-Security-Policy"])
+
+
+# --- Login and panel at different addresses (DJANGO_PANEL_URL) -------------------------
+import os  # noqa: E402
+import unittest  # noqa: E402
+
+from django.test import SimpleTestCase, TestCase as _TestCase, override_settings  # noqa: E402
+from django.urls import Resolver404, include, path, resolve, reverse  # noqa: E402
+
+from panel.urls import build_patterns  # noqa: E402
+
+# A tiny URLconf used only by the tests below.
+urlpatterns = [path("", include((build_patterns("a-login/", "b-panel/"), "panel")))]
+
+
+@override_settings(ROOT_URLCONF="panel.tests")
+class SplitAddressTests(SimpleTestCase):
+    def test_login_and_panel_have_their_own_prefixes(self):
+        self.assertEqual(reverse("panel:login"), "/a-login/login/")
+        self.assertEqual(reverse("panel:login_2fa"), "/a-login/login/2fa/")
+        self.assertEqual(reverse("panel:dashboard"), "/b-panel/")
+        self.assertEqual(reverse("panel:users"), "/b-panel/users/")
+        self.assertEqual(reverse("panel:list", args=["products"]), "/b-panel/products/")
+        self.assertEqual(reverse("panel:logout"), "/b-panel/logout/")
+
+    def test_login_prefix_does_not_expose_panel_pages(self):
+        for blocked in ("/a-login/users/", "/a-login/products/", "/a-login/stats/", "/a-login/logout/"):
+            with self.assertRaises(Resolver404, msg=blocked):
+                resolve(blocked)
+
+    def test_bare_login_address_leads_to_the_form(self):
+        response = self.client.get("/a-login/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/a-login/login/")
+
+    def test_panel_asks_for_login_at_the_login_address(self):
+        response = self.client.get("/b-panel/users/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/a-login/login/?next="))
+
+
+class SamePrefixByDefaultTests(_TestCase):
+    @unittest.skipIf(os.environ.get("DJANGO_PANEL_URL"), "DJANGO_PANEL_URL is set in this environment")
+    def test_default_keeps_one_prefix(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.PANEL_URL, settings.ADMIN_URL)
+        self.assertEqual(reverse("panel:login"), f"/{settings.ADMIN_URL}login/")
+        self.assertEqual(reverse("panel:dashboard"), f"/{settings.ADMIN_URL}")
+
+    @override_settings(PANEL_URL="b-panel/")
+    def test_robots_lists_the_login_address_but_not_the_panel(self):
+        from django.conf import settings
+
+        robots = self.client.get("/robots.txt").content.decode()
+        self.assertIn(f"Disallow: /{settings.ADMIN_URL}", robots)
+        self.assertNotIn("b-panel", robots)

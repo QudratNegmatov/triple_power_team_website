@@ -9,7 +9,8 @@ from analytics import views as analytics_views
 from common.views import favicon, robots_txt, security_txt
 
 urlpatterns = [
-    path(settings.ADMIN_URL, include("panel.urls")),
+    # The panel adds its own prefixes (ADMIN_URL for login, PANEL_URL for the rest).
+    path("", include("panel.urls")),
     path("i18n/", include("django.conf.urls.i18n")),
     path("robots.txt", robots_txt, name="robots_txt"),
     path("a/collect/", analytics_views.collect, name="analytics_collect"),

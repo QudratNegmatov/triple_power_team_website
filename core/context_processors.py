@@ -9,12 +9,14 @@ def contact_info(request):
 def contact_popup(request):
     """The "Get in touch" pop-up for visitors (not for the team, not on the
     contact and privacy pages, which have their own forms/links)."""
+    from django.conf import settings
+
     from .forms import PopupForm
     from .models import ContactPopup
 
     match = getattr(request, "resolver_match", None)
     if (
-        request.path.startswith("/admin/")
+        request.path.startswith((f"/{settings.ADMIN_URL}", f"/{settings.PANEL_URL}"))
         or (match and match.url_name in ("contact", "privacy"))
         or (request.user.is_authenticated and request.user.is_staff)
     ):
