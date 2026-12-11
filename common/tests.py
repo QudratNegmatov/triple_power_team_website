@@ -264,3 +264,53 @@ class CanonicalHostTests(TestCase):
     def test_off_by_default(self):
         mw = self._client_for("")
         self.assertEqual(self._call(mw, "triple-power-team-website.onrender.com"), "passed")
+
+
+class SeoKeywordMigrationTests(TestCase):
+    """0009_seo_keywords refreshes the Google titles/descriptions, but never overwrites
+    text that was edited in the admin panel."""
+
+    def setUp(self):
+        import importlib
+
+        self.mod = importlib.import_module("common.migrations.0009_seo_keywords")
+
+    def test_new_texts_carry_the_search_words_and_fit_google(self):
+        for key, values in self.mod.NEW.items():
+            for lang, text in zip(("en", "uz", "ru"), values):
+                limit = 62 if key.endswith("_title") else 165
+                self.assertLessEqual(len(text), limit, f"{key} {lang}: {len(text)} chars")
+        home = self.mod.NEW["seo.home_title"]
+        for text in home:
+            self.assertIn("HOS", text)
+            self.assertIn("FMCSA", text)
+            self.assertIn("ELD", text)
+
+    def test_untouched_defaults_are_updated(self):
+        from django.apps import apps
+
+        from common.models import SiteText
+
+        old_en, old_uz, old_ru = self.mod.OLD["seo.home_title"]
+        SiteText.objects.filter(key="seo.home_title").update(value_en=old_en, value_uz=old_uz, value_ru=old_ru)
+        self.mod.update(apps, None)
+        row = SiteText.objects.get(key="seo.home_title")
+        self.assertEqual((row.value_en, row.value_uz, row.value_ru), self.mod.NEW["seo.home_title"])
+
+    def test_admin_edits_are_kept(self):
+        from django.apps import apps
+
+        from common.models import SiteText
+
+        old_en, old_uz, old_ru = self.mod.OLD["seo.home_title"]
+        SiteText.objects.filter(key="seo.home_title").update(
+            value_en="My own title", value_uz=old_uz, value_ru=old_ru
+        )
+        self.mod.update(apps, None)
+        row = SiteText.objects.get(key="seo.home_title")
+        self.assertEqual(row.value_en, "My own title")  # edited: untouched
+        self.assertEqual(row.value_uz, self.mod.NEW["seo.home_title"][1])  # still default: refreshed
+
+    def test_live_home_page_uses_the_new_title(self):
+        page = self.client.get("/").content.decode()
+        self.assertIn("<title>ELD Service, HOS &amp; FMCSA Compliance | Triple Power Team</title>", page)
