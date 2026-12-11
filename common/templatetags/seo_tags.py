@@ -10,6 +10,11 @@ from common.i18n import get_translated
 
 register = template.Library()
 
+# The name Google shows above the address in search results ("site name"). It reads it
+# from the WebSite structured data below and from og:site_name, so keep them identical.
+SITE_NAME = "Triple Power Team Services"
+SITE_ALTERNATE_NAMES = ["Triple Power Team", "TPT Service"]
+
 
 @register.filter
 def meta_text(value, length=160):
@@ -50,6 +55,7 @@ def _organization(request, contact):
         "@type": "ProfessionalService",
         "@id": request.build_absolute_uri("/#organization"),
         "name": "Triple Power Team",
+        "alternateName": [SITE_NAME, "TPT Service"],
         "url": request.build_absolute_uri("/"),
         "logo": request.build_absolute_uri(static("img/logo-512.png")),
         "image": request.build_absolute_uri(static("img/og-image.png")),
@@ -80,7 +86,8 @@ def jsonld_site(context):
             "@type": "WebSite",
             "@id": request.build_absolute_uri("/#website"),
             "url": request.build_absolute_uri("/"),
-            "name": "Triple Power Team",
+            "name": SITE_NAME,
+            "alternateName": SITE_ALTERNATE_NAMES,
             "inLanguage": ["en", "uz", "ru"],
             "publisher": {"@id": request.build_absolute_uri("/#organization")},
         },
