@@ -314,3 +314,21 @@ class SeoKeywordMigrationTests(TestCase):
     def test_live_home_page_uses_the_new_title(self):
         page = self.client.get("/").content.decode()
         self.assertIn("<title>ELD Service, HOS &amp; FMCSA Compliance | Triple Power Team</title>", page)
+
+
+class SiteNameTests(TestCase):
+    """Google shows the site name above the address; it comes from WebSite data + og:site_name."""
+
+    def test_home_page_declares_the_site_name(self):
+        import json
+        import re
+
+        page = self.client.get("/").content.decode()
+        self.assertIn('<meta property="og:site_name" content="Triple Power Team Services">', page)
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+        graph = json.loads(blocks[0])["@graph"]
+        site = next(item for item in graph if item["@type"] == "WebSite")
+        self.assertEqual(site["name"], "Triple Power Team Services")
+        self.assertIn("Triple Power Team", site["alternateName"])
+        self.assertIn("TPT Service", site["alternateName"])
+        self.assertEqual(site["url"], "http://testserver/")
